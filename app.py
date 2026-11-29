@@ -2134,7 +2134,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     border-radius: 16px !important;
     border-bottom: 4px solid {CBE_GOLD} !important;
     box-shadow: 0 10px 30px rgba(0,0,0,0.18) !important;
-    margin-top: 0 !important;
+    margin-top: -12px !important;
     margin-bottom: 14px !important;
     direction: rtl !important;
 }}
