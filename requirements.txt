@@ -3,7 +3,7 @@ pandas
 plotly
 psycopg2-binary
 xlsxwriter
-google-genai>=1.51.0
+google-genai
 openpyxl
 pypdf
 python-docx
