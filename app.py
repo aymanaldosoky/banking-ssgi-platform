@@ -1399,15 +1399,21 @@ header {{
     padding: 0 !important;
 }}
 
+/* إلغاء المسافة الفارغة الناتجة عن إطارات السكربتات المخفية أعلى الصفحة */
+div.element-container:has(iframe[height="0"]),
+div[data-testid="stElementContainer"]:has(iframe[height="0"]),
 iframe[height="0"] {{
     position: absolute !important;
     width: 0 !important;
     height: 0 !important;
+    min-height: 0 !important;
+    max-height: 0 !important;
     border: 0 !important;
     opacity: 0 !important;
     pointer-events: none !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: hidden !important;
 }}
 
 html, body, [class*="css"] {{
@@ -1451,16 +1457,22 @@ section[data-testid="stMain"],
     margin-top: 0 !important;
 }}
 
+/* التحكم المباشر في المسافة العلوية للحاوية الرئيسية */
 .block-container,
 [data-testid="stMainBlockContainer"],
 [data-testid="stAppViewBlockContainer"] {{
     width: 100% !important;
     max-width: 100% !important;
-    padding-top: 0.45rem !important;
+    padding-top: 0 !important;
     padding-bottom: 1.5rem !important;
     padding-left: 1.25rem !important;
     padding-right: 1.25rem !important;
     margin-top: 0 !important;
+}}
+
+/* تقليص الفجوة الرأسية الافتراضية بين شريط الجلسة والهيدر */
+[data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {{
+    gap: 0.45rem !important;
 }}
 
 .sound-toggle-pill {{
@@ -2110,6 +2122,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
 
 {TABS_RULES}
 
+/* موضع التحكم في المسافة العلوية والسفلية للهيدر (.header-center) */
 .header-center {{
     text-align: center !important;
     background: linear-gradient(135deg, rgba(0, 43, 73, 0.95) 0%, rgba(0, 26, 51, 0.90) 100%),
@@ -2121,7 +2134,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     border-radius: 16px !important;
     border-bottom: 4px solid {CBE_GOLD} !important;
     box-shadow: 0 10px 30px rgba(0,0,0,0.18) !important;
-    margin-top: 4px !important;
+    margin-top: 0 !important;
     margin-bottom: 14px !important;
     direction: rtl !important;
 }}
@@ -2193,7 +2206,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     .block-container,
     [data-testid="stMainBlockContainer"],
     [data-testid="stAppViewBlockContainer"] {{
-        padding-top: 0.4rem !important;
+        padding-top: 0 !important;
         padding-bottom: 1.5rem !important;
         padding-left: 0.75rem !important;
         padding-right: 0.75rem !important;
