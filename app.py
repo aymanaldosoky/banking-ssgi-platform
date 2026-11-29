@@ -13,7 +13,6 @@ from difflib import SequenceMatcher
 from datetime import datetime
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 import plotly.express as px
 import plotly.graph_objects as go
 import psycopg2
@@ -69,6 +68,29 @@ for _b in _base_banks:
 
 BANKS_LIST_AR = (["اختر البنك المصرفي"] + _ordered_banks) if _has_placeholder else _ordered_banks
 
+
+# ==============================================================================
+# دوال التوافق الآمن مع إصدارات Streamlit الحديثة (Secrets + Iframe + Headers)
+# ==============================================================================
+def get_secret_safe(key: str, default=None):
+    """قراءة آمنة لـ st.secrets تمنع انهيار التطبيق في حال عدم وجود ملف secrets.toml محلياً."""
+    try:
+        if key in st.secrets:
+            return st.secrets[key]
+    except Exception:
+        pass
+    return default
+
+
+def render_hidden_script(html_content: str):
+    """حقن سكربتات الصفحة الأم باستخدام st.iframe الحديث بدلاً من components.html المهملة."""
+    if hasattr(st, "iframe"):
+        st.iframe(html_content, height=0, width=0)
+    else:
+        import streamlit.components.v1 as components
+        components.html(html_content, height=0, width=0)
+
+
 # ==============================================================================
 # إعدادات صفحة Streamlit وتطبيق الهوية البصرية المصرفية (RTL + Responsive)
 # ==============================================================================
@@ -80,7 +102,7 @@ st.set_page_config(
 )
 
 # حقن خطوط Google مباشرة داخل <head> الصفحة الأم في اللحظة صفر لمنع تفكك الحروف العربية (FOUT)
-components.html(
+render_hidden_script(
     """
     <script>
     (function() {
@@ -117,9 +139,7 @@ components.html(
         }
     })();
     </script>
-    """,
-    height=0,
-    width=0,
+    """
 )
 
 CBE_NAVY = "#002B49"          # أزرق مصرفي عميق
@@ -129,7 +149,7 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v22"   # إصدار محدث لإبطال الكاش فوراً
+UI_CSS_VERSION = "tabs-v23"   # إصدار محدث لإبطال الكاش فوراً
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
 
@@ -1189,7 +1209,7 @@ TABS_GUARD_JS = """
 
 def inject_ui_sound_engine():
     """يحقن محرك المؤثرات الصوتية التفاعلية في الصفحة الأم."""
-    components.html(
+    render_hidden_script(
         f"""
         <script>
         (function() {{
@@ -1201,9 +1221,7 @@ def inject_ui_sound_engine():
             doc.head.appendChild(sc);
         }})();
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
 
 
@@ -1213,7 +1231,7 @@ def inject_dim_popover_engine():
         "%DIM_DATA%",
         json.dumps(RESEARCH_MODEL_DIMENSIONS, ensure_ascii=False)
     )
-    components.html(
+    render_hidden_script(
         f"""
         <script>
         (function() {{
@@ -1225,9 +1243,7 @@ def inject_dim_popover_engine():
             doc.head.appendChild(sc);
         }})();
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
 
 
@@ -1242,7 +1258,7 @@ def inject_tabs_css():
         .replace("%GOLD%", CBE_GOLD_BRIGHT)
     )
 
-    components.html(
+    render_hidden_script(
         f"""
         <script>
         (function() {{
@@ -1262,9 +1278,7 @@ def inject_tabs_css():
             doc.head.appendChild(sc);
         }})();
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
 
 
@@ -1291,7 +1305,7 @@ def restore_survey_from_url_or_browser():
             pass
 
     has_data = bool(st.session_state.survey_store)
-    components.html(
+    render_hidden_script(
         f"""
         <script>
         (function() {{
@@ -1315,9 +1329,7 @@ def restore_survey_from_url_or_browser():
             }} catch (e) {{}}
         }})();
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
 
 
@@ -1345,7 +1357,7 @@ def sync_survey_browser_backup():
         "submitted": is_submitted
     }, ensure_ascii=False)
 
-    components.html(
+    render_hidden_script(
         f"""
         <script>
         (function() {{
@@ -1360,9 +1372,7 @@ def sync_survey_browser_backup():
             }} catch (e) {{}}
         }})();
         </script>
-        """,
-        height=0,
-        width=0,
+        """
     )
 
 
@@ -2505,7 +2515,7 @@ def load_visitors_log_from_file():
 
 
 def get_visitor_ip() -> str:
-    """استخراج عنوان IP للزائر باستخدام الواجهة الرسمية الحديثة st.context.headers."""
+    """قراءة عنوان IP للزائر باستخدام الواجهة الرسمية الحديثة st.context.headers."""
     try:
         headers = st.context.headers
         if headers:
@@ -2548,9 +2558,12 @@ def log_visitor_action(username, role):
 # ==============================================================================
 # إدارة جلسة الدخول المستمرة (الصمود أمام F5 / Refresh)
 # ==============================================================================
-ADMIN_USER = st.secrets.get("admin_credentials", {}).get("username", "admin")
-ADMIN_PASS_HASH = st.secrets.get("admin_credentials", {}).get("password_hash", hash_password("admin123"))
-USER_PASS_HASH = st.secrets.get("user_credentials", {}).get("password_hash", hash_password("123"))
+_admin_creds = get_secret_safe("admin_credentials", {}) or {}
+_user_creds = get_secret_safe("user_credentials", {}) or {}
+
+ADMIN_USER = _admin_creds.get("username", "admin")
+ADMIN_PASS_HASH = _admin_creds.get("password_hash", hash_password("admin123"))
+USER_PASS_HASH = _user_creds.get("password_hash", hash_password("123"))
 
 ADMIN_SESSION_TOKEN = hashlib.sha256(f"raseen_admin_{ADMIN_PASS_HASH}".encode()).hexdigest()[:24]
 USER_SESSION_TOKEN = hashlib.sha256(f"raseen_user_{USER_PASS_HASH}".encode()).hexdigest()[:24]
