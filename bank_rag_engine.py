@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-bank_rag_engine.py (v7.5 - Full Output Tokens 8192, CBE Included, Mobile-Responsive UI, Gemini 3.8 Ready, Memory-Optimized Hybrid RAG)
-محرك "اسأل المنصة" المعتمد على Gemini API مع ضمان اكتمال الإجابات دون بتر، إدارة الذاكرة المنخفضة، وتجاوب كامل مع الهواتف الذكية.
+bank_rag_engine.py (v8.0 - Smart Budget & Thinking Control, Persistent SQLite Cache, Safe Real-Time Streaming, CBE Included)
+محرك "اسأل المنصة" المعتمد على Gemini API مع ضبط التكلفة والتفكير، التخزين الدائم للإجابات، البث الحي الآمن، وتجاوب كامل مع الهواتف الذكية.
 """
 
 import os
@@ -10,10 +10,15 @@ import gc
 import glob
 import json
 import html
+import time
 import uuid
 import difflib
+import hashlib
+import sqlite3
+import threading
 import urllib.request
 import urllib.error
+from contextlib import closing
 from datetime import datetime
 import pandas as pd
 import streamlit as st
@@ -36,7 +41,11 @@ ARCHIVE_PARTS_PATTERN = "archive_part_*.json"
 FALLBACK_JSON_FILE = "national_banking_governance_archive.json"
 SURVEY_LOG_FILE = "survey_responses_log.csv"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
-ENGINE_CACHE_VERSION = "v7.5_full_8192"
+ENGINE_CACHE_VERSION = "v8.0_smart_budget"
+
+_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rag_answers.db")
+_DB_LOCK = threading.Lock()
+_USAGE_LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "usage_log.csv")
 
 BANKS_LIST_AR = [
     "اختر البنك المصرفي",
@@ -791,8 +800,8 @@ def clean_raw_archive_text(text: str) -> str:
     s = re.sub(r"\s*\[[a-zA-Z0-9.-]+\]\s*", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
-def retrieve_top_archive_chunks(bank: str, question: str, intents: list, kb=None, top_k: int = 4):
-    """استرجاع أعلى المقاطع صلة بالسؤال من أرشيف JSON لتغذية نموذج Gemini بها."""
+def retrieve_top_archive_chunks(bank: str, question: str, intents: list, kb=None, top_k: int = 3):
+    """استرجاع أعلى 3 مقاطع عالية الصلة بالسؤال (score > 2.5) واقتطاعها عند 1800 حرف."""
     archive_bundle = kb if isinstance(kb, dict) and "index" in kb else load_all_knowledge_archives()
     idx_map = archive_bundle.get("index", {})
     if not idx_map:
@@ -847,14 +856,14 @@ def retrieve_top_archive_chunks(bank: str, question: str, intents: list, kb=None
             hits = len(item["c_stems"] & q_stems)
             score += (hits / max(len(q_stems), 1)) * 5.0 + (hits * 0.4)
 
-        if score > 1.2:
+        if score > 2.5:
             scored.append((score, item.get("meta", {}), item["raw_text"]))
 
     scored.sort(key=lambda x: -x[0])
     results = []
     seen = set()
     for _, meta, raw_txt in scored:
-        cleaned = clean_raw_archive_text(raw_txt)[:3000]
+        cleaned = clean_raw_archive_text(raw_txt)[:1800]
         sig = cleaned[:120]
         if sig and sig not in seen:
             seen.add(sig)
@@ -871,8 +880,76 @@ def retrieve_top_archive_chunks(bank: str, question: str, intents: list, kb=None
     return results
 
 # ==============================================================================
-# 6) الاتصال المباشر بـ Gemini API (رفع max_output_tokens إلى 8192 ومنع البتر)
+# 6) مخزن الإجابات الدائم (SQLite) وقياس الاستهلاك (Usage Telemetry)
 # ==============================================================================
+def _akey(bank: str, q: str, deep: bool = False) -> str:
+    raw = f"{ENGINE_CACHE_VERSION}|{bank}|{'D' if deep else 'S'}|{norm(q)}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+def _con():
+    c = sqlite3.connect(_DB_PATH, timeout=5)
+    c.execute("CREATE TABLE IF NOT EXISTS ans(k TEXT PRIMARY KEY, v TEXT, ts REAL)")
+    return c
+
+def store_get(bank: str, q: str, deep: bool = False, max_age_days: int = 30):
+    try:
+        with _DB_LOCK, closing(_con()) as c:
+            row = c.execute("SELECT v, ts FROM ans WHERE k=?", (_akey(bank, q, deep),)).fetchone()
+        if row and time.time() - row[1] < max_age_days * 86400:
+            return json.loads(row[0])
+    except Exception:
+        pass
+    return None
+
+def store_put(bank: str, q: str, payload: dict, deep: bool = False):
+    try:
+        with _DB_LOCK, closing(_con()) as c:
+            c.execute(
+                "INSERT OR REPLACE INTO ans VALUES (?,?,?)",
+                (_akey(bank, q, deep), json.dumps(payload, ensure_ascii=False), time.time()),
+            )
+            c.commit()
+    except Exception:
+        pass
+
+def store_delete(bank: str, q: str, deep: bool = False):
+    try:
+        with _DB_LOCK, closing(_con()) as c:
+            c.execute("DELETE FROM ans WHERE k=?", (_akey(bank, q, True),))
+            c.execute("DELETE FROM ans WHERE k=?", (_akey(bank, q, False),))
+            c.commit()
+    except Exception:
+        pass
+
+def _log_usage(bank: str, model: str, u):
+    try:
+        write_header = not os.path.exists(_USAGE_LOG_PATH)
+        row = [
+            time.strftime("%Y-%m-%d %H:%M:%S"),
+            str(bank).replace(",", " "),
+            str(model),
+            getattr(u, "prompt_token_count", ""),
+            getattr(u, "candidates_token_count", ""),
+            getattr(u, "thoughts_token_count", ""),
+        ]
+        with open(_USAGE_LOG_PATH, "a", encoding="utf-8-sig") as f:
+            if write_header:
+                f.write("timestamp,bank,model,prompt_tokens,candidates_tokens,thoughts_tokens\n")
+            f.write(",".join(map(str, row)) + "\n")
+    except Exception:
+        pass
+
+# ==============================================================================
+# 7) الاتصال بـ Gemini API (ضبط التفكير، السقف الديناميكي، والبث المباشر الآمن)
+# ==============================================================================
+_DEEP_WORDS = ("قارن", "مقارنة", "حلل", "تحليل شامل", "بالتفصيل", "تفصيل")
+
+def pick_budget(question: str, deep: bool = False):
+    q = norm(question)
+    if deep or any(norm(w) in q for w in _DEEP_WORDS):
+        return 2600, "حتى 650 كلمة"
+    return 1400, "حتى 350 كلمة"
+
 def _get_gemini_api_key() -> str:
     """قراءة مفتاح Gemini بأمان من أسرار Streamlit أو متغيرات البيئة."""
     try:
@@ -907,22 +984,21 @@ def _get_candidate_models() -> list:
     ]
     return list(dict.fromkeys([m for m in candidates if m]))
 
-def _build_gen_config(system_instruction: str, model_name: str, max_tokens: int = 8192):
-    """بناء إعدادات التوليد مع رفع سقف التوكنات إلى 8192 وتصفير thinking_budget لنماذج 2.5."""
-    cfg_kwargs = {
-        "system_instruction": system_instruction,
-        "temperature": 0.2,
-        "max_output_tokens": max_tokens,
-    }
-    if "2.5" in model_name and hasattr(genai_types, "ThinkingConfig"):
-        try:
-            cfg_kwargs["thinking_config"] = genai_types.ThinkingConfig(thinking_budget=0)
-        except Exception:
-            pass
-    return genai_types.GenerateContentConfig(**cfg_kwargs)
+def _build_gen_config(system_instruction: str, model_name: str, max_tokens: int = 1400):
+    """ضبط التفكير والسقف لكل عائلة نماذج دون تعارض بين thinking_level و thinking_budget."""
+    cfg = {"system_instruction": system_instruction, "max_output_tokens": max_tokens}
+    try:
+        if "gemini-3" in model_name:
+            cfg["thinking_config"] = genai_types.ThinkingConfig(thinking_level="low")
+        elif "2.5" in model_name:
+            cfg["temperature"] = 0.2
+            cfg["thinking_config"] = genai_types.ThinkingConfig(thinking_budget=0)
+    except Exception:
+        pass
+    return genai_types.GenerateContentConfig(**cfg)
 
-def call_gemini_direct(system_instruction: str, user_prompt: str):
-    """ترجع (النص_المولد_كاملاً, رسالة_الخطأ_إن_وجدت) بسقف 8192 توكن لمنع البتر."""
+def call_gemini_direct(system_instruction: str, user_prompt: str, max_tokens: int = 1400):
+    """ترجع (النص_المولد_كاملاً, رسالة_الخطأ_إن_وجدت) مع تسجيل الاستهلاك."""
     api_key = _get_gemini_api_key()
     if not api_key:
         return "", "لم يتم العثور على GEMINI_API_KEY في Secrets"
@@ -937,7 +1013,7 @@ def call_gemini_direct(system_instruction: str, user_prompt: str):
                 response = client.models.generate_content(
                     model=model_name,
                     contents=user_prompt,
-                    config=_build_gen_config(system_instruction, model_name, max_tokens=8192),
+                    config=_build_gen_config(system_instruction, model_name, max_tokens=max_tokens),
                 )
                 if response and response.text:
                     full_txt = response.text.strip()
@@ -945,6 +1021,7 @@ def call_gemini_direct(system_instruction: str, user_prompt: str):
                         f_reason = str(getattr(response.candidates[0], "finish_reason", ""))
                         if "MAX_TOKENS" in f_reason:
                             full_txt += "\n\n- **تنبيه تقني:** بلغ النص الحد الأقصى لطول الاستجابة المسموح به."
+                    _log_usage("direct_call", model_name, getattr(response, "usage_metadata", None))
                     if hasattr(st, "session_state"):
                         st.session_state["_active_gemini_model"] = model_name
                     return full_txt, ""
@@ -956,8 +1033,11 @@ def call_gemini_direct(system_instruction: str, user_prompt: str):
 
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-            gen_cfg = {"temperature": 0.2, "maxOutputTokens": 8192}
-            if "2.5" in model_name:
+            gen_cfg = {"maxOutputTokens": max_tokens}
+            if "gemini-3" in model_name:
+                gen_cfg["thinkingConfig"] = {"thinkingLevel": "low"}
+            elif "2.5" in model_name:
+                gen_cfg["temperature"] = 0.2
                 gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
             payload = {
                 "systemInstruction": {"parts": [{"text": system_instruction}]},
@@ -990,7 +1070,11 @@ def call_gemini_direct(system_instruction: str, user_prompt: str):
 
     return "", last_error
 
-def build_gemini_prompts(bank: str, question: str, p: dict, archive_chunks: list):
+def build_gemini_prompts(bank: str, question: str, p: dict, archive_chunks: list, length_hint: str = "حتى 350 كلمة"):
+    q = norm(question)
+    need_sector = any(w in q for w in ("القطاع", "السوق", "قارن", "مقارنة", "الودائع", "القروض", "نسبة"))
+    wants_gov = any(w in q for w in ("حوكمة", "لجنة", "مجلس", "رقابة"))
+
     system_instruction = (
         "أنت مستشار وخبير أول في الحوكمة المصرفية، الامتثال الرقابي، وتقارير الاستدامة (ESG) في القطاع المصرفي المصري. "
         "مهمتك تقديم إجابات دقيقة، تحليلية، ومنظمة باللغة العربية الفصحى المعاصرة دون تشكيل زائد على الكلمات. "
@@ -998,7 +1082,9 @@ def build_gemini_prompts(bank: str, question: str, p: dict, archive_chunks: list
         "1. اعتمد أولاً على البيانات المسترجعة من أرشيف البنك وملفه التعريفي المرفق في السياق، ثم استكمل التحليل بمعرفتك المصرفية الموثقة حول القوانين المصرية (قانون 194 لسنة 2020) وتعليمات البنك المركزي المصري والهيئة العامة للرقابة المالية.\n"
         "2. لا تختلق أرقاماً مالية أو نسباً غير مؤكدة للبنك؛ وإذا لم يتوفر رقم تفصيلي للبنك في السياق، اذكر الإطار الرقابي والتطبيقي للبنك بوضوح، وأشر إلى التقرير السنوي أو تقرير الاستدامة للبنك كمرجع للأرقام الدقيقة.\n"
         "3. نظّم الإجابة في محاور فرعية واضحة ونقاط موجزة ومحددة (تجنب الفقرات الطويلة المكدسة داخل نقطة واحدة)، وتأكد من إنهاء كل جملة ونقطة بشكل تام ومكتمل.\n"
-        "4. ابدأ بالإجابة المباشرة فوراً دون مقدمات ترحيبية."
+        "4. ابدأ بالإجابة المباشرة فوراً دون مقدمات ترحيبية.\n"
+        f"5. الإيجاز: الإجابة {length_hint}؛ ابدأ بالجواب المباشر في سطرين، ثم 3–5 محاور مختصرة، "
+        "ولا تكرر السؤال ولا تضف خاتمة إنشائية."
     )
 
     profile_lines = []
@@ -1013,6 +1099,8 @@ def build_gemini_prompts(bank: str, question: str, p: dict, archive_chunks: list
         "governance": "إطار الحوكمة الموثق",
     }
     for k, lbl in field_map.items():
+        if k == "governance" and not wants_gov:
+            continue
         if p.get(k):
             profile_lines.append(f"- {lbl}: {p[k]}")
 
@@ -1022,24 +1110,19 @@ def build_gemini_prompts(bank: str, question: str, p: dict, archive_chunks: list
         else "لا توجد مقتطفات أرشيفية متخصصة مطابقة لهذا السؤال في ملفات JSON الحالية."
     )
 
-    user_prompt = f"""البنك / الجهة المستهدفة بالتحليل: {bank}
-السؤال المطروح: {question}
-
-=== أولاً: البيانات التعريفية الموثقة ===
-{chr(10).join(profile_lines)}
-
-=== ثانياً: المقتطفات المسترجعة من أرشيف التقارير (JSON RAG) ===
-{archive_block}
-
-=== ثالثاً: المؤشرات المرجعية للقطاع المصرفي المصري ===
-{SECTOR_SUMMARY}
-
-المطلوب: قدّم تحليلاً شاملاً ومنظماً ومكتمل الأركان يجيب بدقة عن السؤال المطروح بخصوص ({bank}) مع مراعاة طبيعته ({p.get('type_label', '')})."""
-
-    return system_instruction, user_prompt
+    static_part = (
+        f"البنك / الجهة: {bank} ({p.get('type_label', '')})\n"
+        f"=== البيانات التعريفية ===\n" + "\n".join(profile_lines)
+        + (f"\n=== مؤشرات القطاع ===\n{SECTOR_SUMMARY}" if need_sector else "")
+    )
+    var_part = (
+        f"=== مقتطفات الأرشيف ===\n{archive_block}\n\n"
+        f"=== السؤال ===\n{question}"
+    )
+    return system_instruction, static_part + "\n\n" + var_part
 
 # ==============================================================================
-# 7) تحويل الماركداون وعرض بطاقة الإجابة (HTML منظم يحافظ على الأسطر والقوائم)
+# 8) تحويل الماركداون وعرض بطاقة الإجابة (HTML منظم يحافظ على الأسطر والقوائم)
 # ==============================================================================
 def md_to_html(text: str) -> str:
     if not text:
@@ -1132,87 +1215,106 @@ def _build_fallback_card(bank_name: str, question: str, p: dict, err_detail: str
     fallback_html = f"<ul style='padding-right:22px;'>{''.join(fallback_items)}</ul>"
     return render_card(bank_name, question, fallback_html, "profile_fallback", has_archive=False, err_detail=err_detail)
 
-@st.cache_data(show_spinner=False, ttl=1800, max_entries=50)
-def _cached_rag_execution(bank_name: str, clean_q: str, version: str = ENGINE_CACHE_VERSION) -> str:
-    """تنفيذ الاستعلام وتخزين نتيجته في الكاش بسقف 50 مدخلاً لحماية الذاكرة العشوائية."""
+def process_rag_gemini_query(bank_name: str, question: str, deep: bool = False) -> str:
+    """استعلام غير متدفق يعتمد على المخزن الدائم أولاً ثم Gemini عند الحاجة."""
+    if bank_name == "اختر البنك المصرفي" or not (question or "").strip():
+        return "⚠️ يرجى اختيار البنك المصرفي وكتابة السؤال أو الاستفسار التنظيمي بدقة للحصول على التحليل."
+    if not is_valid_arabic_question(question):
+        return "⚠️ **تنبيه:** يرجى كتابة سؤال واضح باللغة العربية لكي تتمكن المنصة من تحليله."
+
+    clean_q = clean_text(question)
+    hit = store_get(bank_name, clean_q, deep)
+    if hit:
+        return render_card(bank_name, clean_q, md_to_html(hit["text"]), hit["tier"], has_archive=hit["arch"])
+
     kb = load_all_knowledge_archives()
     p = profile_of(bank_name)
     intents = classify_intents(clean_q)
-    archive_chunks = retrieve_top_archive_chunks(bank_name, clean_q, intents, kb=kb, top_k=4)
+    archive_chunks = retrieve_top_archive_chunks(bank_name, clean_q, intents, kb=kb, top_k=3)
 
     err_detail = ""
     if llm_available():
-        sys_inst, usr_prompt = build_gemini_prompts(bank_name, clean_q, p, archive_chunks)
-        gemini_reply, err_detail = call_gemini_direct(sys_inst, usr_prompt)
+        max_tok, length_hint = pick_budget(clean_q, deep)
+        sys_inst, usr_prompt = build_gemini_prompts(bank_name, clean_q, p, archive_chunks, length_hint)
+        gemini_reply, err_detail = call_gemini_direct(sys_inst, usr_prompt, max_tokens=max_tok)
         if gemini_reply:
             tier = "gemini_rag" if archive_chunks else "gemini_grounded"
-            return render_card(bank_name, clean_q, md_to_html(gemini_reply), tier, has_archive=bool(archive_chunks))
+            has_arch = bool(archive_chunks)
+            store_put(bank_name, clean_q, {"text": gemini_reply, "tier": tier, "arch": has_arch}, deep)
+            return render_card(bank_name, clean_q, md_to_html(gemini_reply), tier, has_archive=has_arch)
     else:
         err_detail = "مفتاح GEMINI_API_KEY غير مضاف في Secrets"
 
     return _build_fallback_card(bank_name, clean_q, p, err_detail)
 
-def process_rag_gemini_query(bank_name: str, question: str) -> str:
+def stream_rag_gemini_query(bank_name: str, question: str, deep: bool = False):
+    """مولّد بث مباشر حقيقي مع تخزين دائم في SQLite ومنع الفوترة المزدوجة."""
     if bank_name == "اختر البنك المصرفي" or not (question or "").strip():
-        return "⚠️ يرجى اختيار البنك المصرفي وكتابة السؤال أو الاستفسار التنظيمي بدقة للحصول على التحليل."
-    if not is_valid_arabic_question(question):
-        return "⚠️ **تنبيه:** يرجى كتابة سؤال واضح باللغة العربية لكي تتمكن المنصة من تحليله."
-    return _cached_rag_execution(bank_name, clean_text(question), ENGINE_CACHE_VERSION)
-
-def stream_rag_gemini_query(bank_name: str, question: str):
-    """مولّد بث مباشر حقيقي (Real-Time Streaming) من Gemini API بسقف 8192 توكن."""
-    if bank_name == "اختر البنك المصرفي" or not (question or "").strip():
-        yield "⚠️ يرجى اختيار البنك المصرفي وكتابة السؤال أو الاستفسار التنظيمي بدقة للحصول على التحليل."
+        yield "⚠️ يرجى اختيار البنك المصرفي وكتابة السؤال بدقة."
         return
     if not is_valid_arabic_question(question):
-        yield "⚠️ **تنبيه:** يرجى كتابة سؤال واضح باللغة العربية لكي تتمكن المنصة من تحليله."
+        yield "⚠️ **تنبيه:** يرجى كتابة سؤال واضح باللغة العربية."
         return
 
     clean_q = clean_text(question)
+
+    # 1) صفر تكلفة: إجابة محفوظة
+    hit = store_get(bank_name, clean_q, deep)
+    if hit:
+        yield render_card(bank_name, clean_q, md_to_html(hit["text"]), hit["tier"], has_archive=hit["arch"])
+        return
+
     kb = load_all_knowledge_archives()
     p = profile_of(bank_name)
     intents = classify_intents(clean_q)
-    archive_chunks = retrieve_top_archive_chunks(bank_name, clean_q, intents, kb=kb, top_k=4)
-    tier = "gemini_rag" if archive_chunks else "gemini_grounded"
+    chunks = retrieve_top_archive_chunks(bank_name, clean_q, intents, kb=kb, top_k=3)
+    tier = "gemini_rag" if chunks else "gemini_grounded"
+    has_arch = bool(chunks)
 
-    api_key = _get_gemini_api_key()
-    client = _get_genai_client(api_key)
+    client = _get_genai_client(_get_gemini_api_key())
     if client is None:
-        yield _cached_rag_execution(bank_name, clean_q, ENGINE_CACHE_VERSION)
+        yield _build_fallback_card(bank_name, clean_q, p, "مفتاح GEMINI_API_KEY غير متاح")
         return
 
-    sys_inst, usr_prompt = build_gemini_prompts(bank_name, clean_q, p, archive_chunks)
-    models_to_try = _get_candidate_models()
+    max_tok, length_hint = pick_budget(clean_q, deep)
+    sys_inst, usr_prompt = build_gemini_prompts(bank_name, clean_q, p, chunks, length_hint)
 
-    for m_name in models_to_try:
+    for m_name in _get_candidate_models():
+        acc, last, usage = [], 0.0, None
         try:
-            acc = []
-            stream = client.models.generate_content_stream(
+            for ch in client.models.generate_content_stream(
                 model=m_name,
                 contents=usr_prompt,
-                config=_build_gen_config(sys_inst, m_name, max_tokens=8192),
-            )
-            for chunk in stream:
-                if chunk and chunk.text:
-                    acc.append(chunk.text)
-                    yield render_card(bank_name, clean_q, md_to_html("".join(acc)), tier, has_archive=bool(archive_chunks))
+                config=_build_gen_config(sys_inst, m_name, max_tok),
+            ):
+                if ch and ch.text:
+                    acc.append(ch.text)
+                    now = time.monotonic()
+                    if now - last >= 0.12:
+                        last = now
+                        yield render_card(bank_name, clean_q, md_to_html("".join(acc)), tier, has_archive=has_arch)
+                if getattr(ch, "usage_metadata", None):
+                    usage = ch.usage_metadata
             if acc:
+                text = "".join(acc)
+                yield render_card(bank_name, clean_q, md_to_html(text), tier, has_archive=has_arch)
+                store_put(bank_name, clean_q, {"text": text, "tier": tier, "arch": has_arch}, deep)
+                _log_usage(bank_name, m_name, usage)
                 if hasattr(st, "session_state"):
                     st.session_state["_active_gemini_model"] = m_name
                 return
         except Exception as e:
-            err_msg = str(e)
-            if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
-                yield _build_fallback_card(
-                    bank_name,
-                    clean_q,
-                    p,
-                    "تم استنفاد حصة مفتاح Gemini الحالية (429 Quota Exceeded) — يرجى تحديث المفتاح في Secrets.",
-                )
+            msg = str(e)
+            if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                yield _build_fallback_card(bank_name, clean_q, p, "تم استنفاد حصة مفتاح Gemini (429).")
+                return
+            if acc:
+                text = "".join(acc) + "\n\n- **تنبيه:** انقطع البث قبل اكتمال الإجابة."
+                yield render_card(bank_name, clean_q, md_to_html(text), tier, has_archive=has_arch)
                 return
             continue
 
-    yield _cached_rag_execution(bank_name, clean_q, ENGINE_CACHE_VERSION)
+    yield _build_fallback_card(bank_name, clean_q, p, "تعذر الاتصال بالنماذج المتاحة")
 
 def get_archive_diagnostics():
     kb = load_all_knowledge_archives()
@@ -1242,7 +1344,7 @@ def audit_differentiation(question: str = "متى تأسس البنك وما ه�
     }
 
 # ==============================================================================
-# 8) التبويب السابع: الاستبيان التكيفي الموجه للأدوار (Role-Based UX)
+# 9) التبويب السابع: الاستبيان التكيفي الموجه للأدوار (Role-Based UX)
 # ==============================================================================
 @st.cache_data(show_spinner=False, ttl=1800, max_entries=50)
 def _read_survey_csv_cached(file_path: str, mtime: float):
