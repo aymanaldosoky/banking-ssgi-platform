@@ -9,6 +9,7 @@ import hashlib
 import time
 import uuid
 import inspect
+import html as _html
 from difflib import SequenceMatcher
 from datetime import datetime
 import pandas as pd
@@ -33,6 +34,8 @@ from bank_rag_engine import (
     BANKS_LIST_AR as _RAW_BANKS_LIST_AR,
     process_rag_gemini_query,
     stream_rag_gemini_query,
+    profile_of,
+    store_delete,
     audit_differentiation,
     load_survey_log_from_file,
     render_tab_7_survey,
@@ -126,7 +129,7 @@ CBE_GOLD_LIGHT = "#E2C07D"    # ذهبي فاتح
 CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير والضغط والتبويب النشط)
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
-RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
+RAG_CACHE_VERSION = "v2.2"    # إصدار محدث بعد التحسين
 UI_CSS_VERSION = "tabs-v22"   # إصدار محدث لإبطال الكاش فوراً
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
@@ -1185,28 +1188,8 @@ TABS_GUARD_JS = """
 """
 
 
-def inject_ui_sound_engine():
-    """يحقن محرك المؤثرات الصوتية التفاعلية في الصفحة الأم."""
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            var doc = window.parent.document;
-            doc.querySelectorAll('script[id^="raseen-sound-engine-"]').forEach(function (n) {{ n.remove(); }});
-            var sc = doc.createElement('script');
-            sc.id = 'raseen-sound-engine-{UI_CSS_VERSION}';
-            sc.textContent = {json.dumps(SOUND_ENGINE_JS)};
-            doc.head.appendChild(sc);
-        }})();
-        </script>
-        """,
-        height=0,
-        width=0,
-    )
-
-
-def inject_dim_popover_engine():
-    """يحقن محرك النافذة المنبثقة العائمة للعناصر الفرعية والمتغيرات في الصفحة الأم."""
+def inject_core_ui_engines():
+    """دمج حقن محرك الصوت ومحرك النافذة المنبثقة في استدعاء واحد لتقليل إطارات DOM."""
     dim_js = DIM_POPOVER_JS.replace(
         "%DIM_DATA%",
         json.dumps(RESEARCH_MODEL_DIMENSIONS, ensure_ascii=False)
@@ -1216,11 +1199,20 @@ def inject_dim_popover_engine():
         <script>
         (function() {{
             var doc = window.parent.document;
-            doc.querySelectorAll('script[id^="raseen-dim-popover-"]').forEach(function (n) {{ n.remove(); }});
-            var sc = doc.createElement('script');
-            sc.id = 'raseen-dim-popover-{UI_CSS_VERSION}';
-            sc.textContent = {json.dumps(dim_js)};
-            doc.head.appendChild(sc);
+            if (!doc.getElementById('raseen-sound-engine-{UI_CSS_VERSION}')) {{
+                doc.querySelectorAll('script[id^="raseen-sound-engine-"]').forEach(function (n) {{ n.remove(); }});
+                var sc1 = doc.createElement('script');
+                sc1.id = 'raseen-sound-engine-{UI_CSS_VERSION}';
+                sc1.textContent = {json.dumps(SOUND_ENGINE_JS)};
+                doc.head.appendChild(sc1);
+            }}
+            if (!doc.getElementById('raseen-dim-popover-{UI_CSS_VERSION}')) {{
+                doc.querySelectorAll('script[id^="raseen-dim-popover-"]').forEach(function (n) {{ n.remove(); }});
+                var sc2 = doc.createElement('script');
+                sc2.id = 'raseen-dim-popover-{UI_CSS_VERSION}';
+                sc2.textContent = {json.dumps(dim_js)};
+                doc.head.appendChild(sc2);
+            }}
         }})();
         </script>
         """,
@@ -2277,12 +2269,28 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
 </style>
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
-inject_ui_sound_engine()
-inject_dim_popover_engine()
+inject_core_ui_engines()
+
 
 # ==============================================================================
-# الدوال المساعدة الآمنة (Excel Numbers + HTML + Word .docx)
+# الدوال المساعدة الآمنة (Excel Numbers + HTML + Word .docx + بيانات البنوك المحلية)
 # ==============================================================================
+def local_profile_html(bank: str) -> str:
+    """استخراج نبذة تأسيس وملكية البنك محلياً من PROFILES دون أي استدعاء API خارجي."""
+    p = profile_of(bank)
+    rows = []
+    for k, lbl in (
+        ("founded", "تاريخ التأسيس"),
+        ("founder", "المؤسس"),
+        ("ownership", "هيكل الملكية"),
+        ("origin", "النشأة"),
+    ):
+        v = p.get(k)
+        if v:
+            rows.append(f"<b>{lbl}:</b> {_html.escape(str(v))}")
+    return "<br>".join(rows) or "بنك عامل في القطاع المصرفي المصري ومسجل لدى البنك المركزي المصري."
+
+
 def to_clean_float(val, default=0.0) -> float:
     """تحويل آمن لأي قيمة رقمية أو نصية إلى float صالح لـ xlsxwriter دون NaN/Inf/TypeError."""
     if val is None or isinstance(val, bool):
@@ -2561,6 +2569,7 @@ _DEFAULT_SESSION_STATE = {
     "decision_results_dict": {},
     "query_text_box": "",
     "trigger_search": False,
+    "rag_deep": False,
     "draft_generated_state": False,
     "draft_bank_name": "",
 }
@@ -2903,14 +2912,10 @@ with tab_home:
             <span class="tour-nav-arrow">انتقال للقسم ⬅️</span>
         </div>
         """, unsafe_allow_html=True)
-# ------------------------------------------------------------------------------
-# التبويب الأول: اسأل رصين (مربوط مباشرة بمحرك Gemini Hybrid RAG)
-# ------------------------------------------------------------------------------
-@st.cache_data(show_spinner=False, ttl=1800, max_entries=50)
-def cached_rag_query(bank_name: str, question: str, cache_version: str = RAG_CACHE_VERSION) -> str:
-    return process_rag_gemini_query(bank_name, question)
 
-
+# ------------------------------------------------------------------------------
+# التبويب الأول: اسأل رصين (مربوط بالبث الحي stream_rag_gemini_query والمخزن الدائم)
+# ------------------------------------------------------------------------------
 if "last_rag_result" not in st.session_state:
     st.session_state.last_rag_result = None
 
@@ -2939,6 +2944,7 @@ with tab1:
 
         def trigger_instant_query(question):
             st.session_state.query_text_box = question
+            st.session_state.rag_deep = False
             st.session_state.trigger_search = True
 
         with st.expander("🏛️ محور الحوكمة المؤسسية (IG)"):
@@ -2977,10 +2983,14 @@ with tab1:
         col_sub1, col_sub2 = st.columns([2, 1])
         with col_sub1:
             ask_submit_btn = st.button("🚀 تقديم السؤال", use_container_width=True, type="primary")
+            if ask_submit_btn:
+                st.session_state.rag_deep = False
         with col_sub2:
-            if st.button("🔄 تحديث", use_container_width=True, help="مسح الردود المخزنة مؤقتاً وإعادة التوليد"):
-                st.cache_data.clear()
-                st.toast("✅ تم مسح الذاكرة المؤقتة بنجاح.")
+            if st.button("🔄 تحديث", use_container_width=True, help="إعادة توليد إجابة هذا السؤال فقط"):
+                q_curr = st.session_state.get("query_text_box", "")
+                store_delete(ask_bank_sel, q_curr, deep=False)
+                store_delete(ask_bank_sel, q_curr, deep=True)
+                st.toast("✅ سيُعاد توليد هذه الإجابة فقط عند السؤال التالي.")
         st.markdown('</div>', unsafe_allow_html=True)
 
     with col_q2:
@@ -2991,6 +3001,7 @@ with tab1:
         if should_execute:
             st.session_state.trigger_search = False
             active_q = st.session_state.query_text_box
+            is_deep = bool(st.session_state.get("rag_deep", False))
 
             if ask_bank_sel == "اختر البنك المصرفي":
                 st.warning("⚠️ يرجى اختيار بنك مصرفي صحيح من القائمة لتنفيذ الاستعلام.")
@@ -3008,8 +3019,12 @@ with tab1:
                 """)
                 skeleton_placeholder.markdown(skeleton_html, unsafe_allow_html=True)
 
-                full_response = cached_rag_query(ask_bank_sel, active_q, RAG_CACHE_VERSION)
-                formatted_answer = format_rag_html(full_response)
+                last_card = ""
+                for card in stream_rag_gemini_query(ask_bank_sel, active_q, deep=is_deep):
+                    last_card = card
+                    skeleton_placeholder.markdown(format_rag_html(card), unsafe_allow_html=True)
+
+                formatted_answer = format_rag_html(last_card)
                 skeleton_placeholder.empty()
 
                 now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -3017,13 +3032,23 @@ with tab1:
                     "bank": ask_bank_sel,
                     "question": active_q,
                     "answer_html": formatted_answer,
-                    "timestamp": now_ts
+                    "timestamp": now_ts,
+                    "deep": is_deep,
                 }
                 st.session_state.rag_query_history.append(st.session_state.last_rag_result)
 
         if st.session_state.last_rag_result:
             res = st.session_state.last_rag_result
             st.markdown(res["answer_html"], unsafe_allow_html=True)
+
+            if not res.get("deep", False):
+                st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
+                if st.button("🔎 تعمّق أكثر في التحليل", key="rag_deepen_btn", use_container_width=True):
+                    st.session_state.query_text_box = res["question"]
+                    st.session_state.rag_deep = True
+                    st.session_state.trigger_search = True
+                    st.rerun()
+
             st.markdown("<br>", unsafe_allow_html=True)
 
             single_body = f"""
@@ -3140,7 +3165,7 @@ def get_ssgi_variables_df():
         ("ثانياً: الحوكمة المؤسسية (IG)", "6. مجلس الإدارة", "6/6 عدد حالات تعارض المصالح المرصودة والمفصح عنها (مؤشر عكسي)"),
 
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/1 عدد أهداف التنمية المستدامة المتبناة رسمياً في الاستراتيجية"),
-        ("ثانياً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/2 نسبة الأهداف المحققة من إجمالي الأهداف المخططة"),
+        ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/2 نسبة الأهداف المحققة من إجمالي الأهداف المخططة"),
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/3 نسبة ميزانية (R&D) والتحول الأخضر إلى إجمالي الميزانية"),
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/4 حجم الاستثمار في البنية التحتية المستدامة"),
         ("ثالثاً: تقارير الاستدامة (SR)", "2. التنوع والشمول", "2/1 نسبة تمثيل المرأة في مجلس الإدارة"),
