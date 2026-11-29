@@ -1475,7 +1475,7 @@ div.stMainBlockContainer {{
     padding-bottom: 1.5rem !important;
     padding-left: 1.25rem !important;
     padding-right: 1.25rem !important;
-    margin-top: -42px !important;
+    margin-top: -20px !important;
 }}
 
 /* تقليص الفجوة الرأسية الافتراضية بين شريط الجلسة والهيدر */
