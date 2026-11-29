@@ -1463,11 +1463,11 @@ section[data-testid="stMain"],
 [data-testid="stAppViewBlockContainer"] {{
     width: 100% !important;
     max-width: 100% !important;
-    padding-top: -6 !important;
+    padding-top: 6 !important;
     padding-bottom: 1.5rem !important;
     padding-left: 1.25rem !important;
     padding-right: 1.25rem !important;
-    margin-top: -12 !important;
+    margin-top: -20 !important;
 }}
 
 /* تقليص الفجوة الرأسية الافتراضية بين شريط الجلسة والهيدر */
