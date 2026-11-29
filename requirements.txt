@@ -6,3 +6,5 @@ xlsxwriter
 google-genai>=1.0.0
 openpyxl
 pypdf
+python-docx
+kaleido
