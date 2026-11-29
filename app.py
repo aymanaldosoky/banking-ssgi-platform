@@ -129,8 +129,8 @@ CBE_GOLD_LIGHT = "#E2C07D"    # ذهبي فاتح
 CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير والضغط والتبويب النشط)
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
-RAG_CACHE_VERSION = "v2.2"    # إصدار محدث بعد التحسين
-UI_CSS_VERSION = "tabs-v22"   # إصدار محدث لإبطال الكاش فوراً
+RAG_CACHE_VERSION = "v2.3"    # إصدار محدث بعد تفعيل البث الحي المتدرج
+UI_CSS_VERSION = "tabs-v23"   # إصدار محدث لإبطال الكاش فوراً
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
 
@@ -1528,6 +1528,34 @@ div.stMainBlockContainer {{
 .skeleton-body-3 {{ width: 85%; }}
 .skeleton-badge {{ height: 35px; width: 30%; border-radius: 20px; margin-bottom: 15px; }}
 
+/* مؤشر البث الحي المتدرج أثناء الكتابة */
+@keyframes raseen-cursor-blink {{
+    0%, 49% {{ opacity: 1; }}
+    50%, 100% {{ opacity: 0; }}
+}}
+
+.raseen-stream-cursor {{
+    display: inline-block;
+    color: {CBE_GOLD};
+    font-weight: 900;
+    margin-right: 4px;
+    animation: raseen-cursor-blink 0.85s infinite;
+}}
+
+.raseen-stream-status {{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #FFFBEB;
+    color: #92400E;
+    border: 1px solid #F59E0B;
+    border-radius: 50px;
+    padding: 4px 14px;
+    font-size: 13.5px;
+    font-weight: 800;
+    margin-bottom: 12px;
+}}
+
 div.stMarkdown, div.stText, div.stSelectbox, div.stSlider,
 div.stDataFrame, div.stTable, .element-container,
 div[data-testid="stVerticalBlock"],
@@ -2320,8 +2348,8 @@ def flat_html(s: str) -> str:
     return " ".join(l.strip() for l in s.splitlines() if l.strip())
 
 
-def format_rag_html(raw_response: str) -> str:
-    """تحويل الرد القادم من محرك RAG إلى HTML منسق يحافظ على الفقرات والنقاط."""
+def format_rag_html(raw_response: str, is_streaming: bool = False) -> str:
+    """تحويل الرد القادم من محرك RAG إلى HTML منسق يحافظ على الفقرات والنقاط مع دعم مؤشر البث الحي."""
     if not raw_response:
         return "<div class='rag-response-box'>⚠️ لم يتم استرجاع نص للإجابة.</div>"
 
@@ -2362,8 +2390,18 @@ def format_rag_html(raw_response: str) -> str:
     html_body = "\n".join(formatted_lines)
     html_body = re.sub(r"(<br>\s*){3,}", "<br><br>", html_body)
 
+    cursor_badge = '<span class="raseen-stream-cursor">▌</span>' if is_streaming else ""
+    status_header = (
+        '<div class="raseen-stream-status">⚡ جاري الصياغة والتحليل الفوري من الأرشيف المصرفي...</div>'
+        if is_streaming
+        else ""
+    )
+
     if not re.match(r"^\s*<div", html_body, re.IGNORECASE):
-        return f"<div class='rag-response-box' dir='rtl'>{html_body}</div>"
+        return f"<div class='rag-response-box' dir='rtl'>{status_header}{html_body}{cursor_badge}</div>"
+
+    if is_streaming:
+        return f"{status_header}{html_body}{cursor_badge}"
     return html_body
 
 
@@ -2914,7 +2952,7 @@ with tab_home:
         """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------------------
-# التبويب الأول: اسأل رصين (مربوط بالبث الحي stream_rag_gemini_query والمخزن الدائم)
+# التبويب الأول: اسأل رصين (مربوط بالبث الحي المتدرج stream_rag_gemini_query أولا بأول)
 # ------------------------------------------------------------------------------
 if "last_rag_result" not in st.session_state:
     st.session_state.last_rag_result = None
@@ -3008,30 +3046,50 @@ with tab1:
             elif not active_q.strip():
                 st.warning("⚠️ يرجى كتابة أو اختيار سؤال للإجابة عليه.")
             else:
-                skeleton_placeholder = st.empty()
-                skeleton_html = flat_html("""
-                <div class="skeleton-card">
-                    <div class="skeleton-line skeleton-title"></div>
-                    <div class="skeleton-line skeleton-badge"></div>
-                    <div class="skeleton-line skeleton-body-1"></div>
-                    <div class="skeleton-line skeleton-body-2"></div>
-                </div>
-                """)
-                skeleton_placeholder.markdown(skeleton_html, unsafe_allow_html=True)
+                # 1. إنشاء حاوية البث الفوري وإظهار حالة البدء فوراً دون انتظار
+                stream_container = st.empty()
+                stream_container.markdown(
+                    flat_html("""
+                    <div class="rag-response-box" dir="rtl">
+                        <div class="raseen-stream-status">🔍 جاري فحص أرشيف التقارير الرقابية لـ <b>%BANK%</b> وبناء الإجابة...</div>
+                        <div class="skeleton-line skeleton-title"></div>
+                        <div class="skeleton-line skeleton-body-1"></div>
+                        <div class="skeleton-line skeleton-body-2"></div>
+                    </div>
+                    """).replace("%BANK%", _html.escape(ask_bank_sel)),
+                    unsafe_allow_html=True
+                )
 
-                last_card = ""
-                for card in stream_rag_gemini_query(ask_bank_sel, active_q, deep=is_deep):
-                    last_card = card
-                    skeleton_placeholder.markdown(format_rag_html(card), unsafe_allow_html=True)
+                # 2. استقبال البث المتدرج أولا بأول (سواء كان التحديث تراكمياً أو أجزاءً متتابعة)
+                accumulated_text = ""
+                for chunk in stream_rag_gemini_query(ask_bank_sel, active_q, deep=is_deep):
+                    if not chunk:
+                        continue
+                    chunk_str = str(chunk)
 
-                formatted_answer = format_rag_html(last_card)
-                skeleton_placeholder.empty()
+                    # التمييز الذكي بين البث التراكمي (Full text so far) والبث الجزئي (Delta tokens)
+                    if accumulated_text and chunk_str.startswith(accumulated_text):
+                        accumulated_text = chunk_str
+                    elif len(chunk_str) > len(accumulated_text) and accumulated_text[:30] in chunk_str[:60]:
+                        accumulated_text = chunk_str
+                    else:
+                        accumulated_text += chunk_str
+
+                    # عرض النص الواصل لحظياً مع مؤشر الكتابة الحي
+                    stream_container.markdown(
+                        format_rag_html(accumulated_text, is_streaming=True),
+                        unsafe_allow_html=True
+                    )
+
+                # 3. تثبيت النسخة النهائية النظيفة وإزالة مؤشر البث
+                final_answer_html = format_rag_html(accumulated_text, is_streaming=False)
+                stream_container.empty()
 
                 now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 st.session_state.last_rag_result = {
                     "bank": ask_bank_sel,
                     "question": active_q,
-                    "answer_html": formatted_answer,
+                    "answer_html": final_answer_html,
                     "timestamp": now_ts,
                     "deep": is_deep,
                 }
