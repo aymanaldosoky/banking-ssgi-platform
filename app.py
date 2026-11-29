@@ -2504,16 +2504,19 @@ def load_visitors_log_from_file():
     return []
 
 
-def get_visitor_ip():
+def get_visitor_ip() -> str:
+    """استخراج عنوان IP للزائر باستخدام الواجهة الرسمية الحديثة st.context.headers."""
     try:
-        ctx = st.runtime.scriptrunner.get_script_run_ctx()
-        if ctx and hasattr(ctx, "session_id"):
-            from streamlit.web.server.websocket_headers import _get_websocket_headers
-            headers = _get_websocket_headers()
-            if headers:
-                ip = headers.get("X-Forwarded-For") or headers.get("X-Real-Ip") or headers.get("Remote-Addr")
-                if ip:
-                    return ip.split(",")[0].strip()
+        headers = st.context.headers
+        if headers:
+            ip = (
+                headers.get("X-Forwarded-For")
+                or headers.get("X-Real-Ip")
+                or headers.get("CF-Connecting-IP")
+                or headers.get("Remote-Addr")
+            )
+            if ip:
+                return ip.split(",")[0].strip()
     except Exception:
         pass
     return "127.0.0.1 (محلي / Local)"
