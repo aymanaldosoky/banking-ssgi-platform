@@ -1467,7 +1467,7 @@ section[data-testid="stMain"],
     padding-bottom: 1.5rem !important;
     padding-left: 1.25rem !important;
     padding-right: 1.25rem !important;
-    margin-top: -30 !important;
+    margin-top: -50 !important;
 }}
 
 /* تقليص الفجوة الرأسية الافتراضية بين شريط الجلسة والهيدر */
