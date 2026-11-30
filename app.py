@@ -942,7 +942,7 @@ DIM_POPOVER_JS = """
           '<button type="button" id="raseen-dim-modal-close" aria-label="إغلاق">✕</button>' +
         '</div>' +
         '<div id="raseen-dim-modal-body">' +
-          '<div class="raseen-dim-sub-heading">📌 العناصر الفرعية ومؤشرات القياس (المتغيرات ووحدة القياس):</div>' +
+          '<div class="raseen-dim-sub-heading">📌 العناصر الفرعية والمتغيرات ووحدة القياس:</div>' +
           '<div id="raseen-dim-modal-list"></div>' +
         '</div>' +
         '<div id="raseen-dim-modal-footer">' +
