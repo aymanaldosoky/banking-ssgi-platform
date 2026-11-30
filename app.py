@@ -20,10 +20,11 @@ import psycopg2
 
 try:
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Pt, RGBColor, Inches
     from docx.enum.text import WD_ALIGN_PARAGRAPH
-    from docx.oxml import OxmlElement
-    from docx.oxml.ns import qn
+    from docx.enum.table import WD_TABLE_ALIGNMENT
+    from docx.oxml import OxmlElement, parse_xml
+    from docx.oxml.ns import qn, nsdecls
     HAS_PYTHON_DOCX = True
 except ImportError:
     HAS_PYTHON_DOCX = False
@@ -126,10 +127,16 @@ CBE_GOLD_LIGHT = "#E2C07D"    # ذهبي فاتح
 CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير والضغط والتبويب النشط)
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
-RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v22"   # إصدار محدث لإبطال الكاش فوراً
+RAG_CACHE_VERSION = "v2.2"    # إصدار الكاش المحدث
+UI_CSS_VERSION = "tabs-v23"   # إصدار واجهة محدث
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
+
+# النص الرسمي للتنويه الاسترشادي المعتمد لكافة التقارير والمخرجات المستخرجة
+ADVISORY_DISCLAIMER_TEXT = (
+    "تنويه استرشادي: تُعد مخرجات المنصة أداة مساندة لدعم اتخاذ القرار، "
+    "ويُوصى بمواءمتها مع السياسات الداخلية لكل مصرف."
+)
 
 # ------------------------------------------------------------------------------
 # تنسيق الشريط العلوي (التبويبات): متجاوب 100% بين اللابتوب والموبايل
@@ -1486,34 +1493,33 @@ section[data-testid="stMain"],
     transform: translateY(-1px);
 }}
 
-@keyframes skeleton-shimmer {{
-    0% {{ background-position: -200px 0; }}
-    100% {{ background-position: 200px 0; }}
+@keyframes pulse-dot {{
+    0%, 100% {{ opacity: 1; transform: scale(1); }}
+    50% {{ opacity: 0.45; transform: scale(0.85); }}
 }}
 
-.skeleton-card {{
-    background: #ffffff;
-    border-radius: 12px;
-    border: 1.5px solid #E2E8F0;
-    padding: clamp(14px, 3vw, 24px);
-    margin-top: 15px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+.streaming-status-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #F8FAFC;
+    color: {CBE_NAVY};
+    border: 1.5px solid {CBE_GOLD};
+    border-radius: 50px;
+    padding: 6px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    margin-bottom: 10px;
 }}
 
-.skeleton-line {{
-    height: 16px;
-    margin-bottom: 12px;
-    border-radius: 6px;
-    background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
-    background-size: 400px 100%;
-    animation: skeleton-shimmer 1.4s infinite ease-in-out;
+.streaming-dot {{
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #0F766E;
+    display: inline-block;
+    animation: pulse-dot 1s infinite ease-in-out;
 }}
-
-.skeleton-title {{ height: 24px; width: 50%; margin-bottom: 20px; }}
-.skeleton-body-1 {{ width: 100%; }}
-.skeleton-body-2 {{ width: 92%; }}
-.skeleton-body-3 {{ width: 85%; }}
-.skeleton-badge {{ height: 35px; width: 30%; border-radius: 20px; margin-bottom: 15px; }}
 
 div.stMarkdown, div.stText, div.stSelectbox, div.stSlider,
 div.stDataFrame, div.stTable, .element-container,
@@ -1546,11 +1552,14 @@ div[role="option"] {{
 .rag-response-box {{
     background: #FFFFFF !important;
     border: 1.5px solid {CBE_GOLD} !important;
+    border-right: 5px solid {CBE_NAVY} !important;
     border-radius: 12px !important;
     padding: 22px !important;
     line-height: 1.95 !important;
     font-size: 16px !important;
     color: #0F172A !important;
+    direction: rtl !important;
+    text-align: right !important;
     box-shadow: 0 4px 15px rgba(0, 43, 73, 0.06) !important;
     word-wrap: break-word !important;
     overflow-wrap: break-word !important;
@@ -1564,6 +1573,21 @@ div[role="option"] {{
 .rag-response-box li {{
     margin-bottom: 8px !important;
     font-size: 16px !important;
+}}
+
+.advisory-disclaimer-box {{
+    background: linear-gradient(135deg, #FFFDF7 0%, #FEF9E7 100%) !important;
+    border: 1.5px solid {CBE_GOLD} !important;
+    border-right: 5px solid {CBE_NAVY} !important;
+    border-radius: 10px !important;
+    padding: 12px 16px !important;
+    margin-top: 14px !important;
+    color: {CBE_NAVY} !important;
+    font-size: 14.5px !important;
+    font-weight: 700 !important;
+    line-height: 1.75 !important;
+    direction: rtl !important;
+    text-align: right !important;
 }}
 
 .home-hero-card {{
@@ -2255,7 +2279,7 @@ inject_ui_sound_engine()
 inject_dim_popover_engine()
 
 # ==============================================================================
-# الدوال المساعدة الآمنة (Excel Numbers + HTML + Word .docx)
+# الدوال المساعدة الآمنة (Excel Numbers + HTML + Word .docx RTL)
 # ==============================================================================
 def to_clean_float(val, default=0.0) -> float:
     """تحويل آمن لأي قيمة رقمية أو نصية إلى float صالح لـ xlsxwriter دون NaN/Inf/TypeError."""
@@ -2282,14 +2306,23 @@ def safe_write_number(ws, row: int, col: int, val, cell_format=None, default=0.0
 
 
 def flat_html(s: str) -> str:
-    """تُستخدم فقط لقوالب HTML الثابتة مثل Skeleton Loader."""
+    """تُستخدم فقط لقوالب HTML الثابتة."""
     return " ".join(l.strip() for l in s.splitlines() if l.strip())
 
 
+def get_advisory_disclaimer_html() -> str:
+    """إرجاع بطاقة التنويه الاسترشادي المنسقة بصرياً لإدراجها في كافة التقارير والردود."""
+    return f"""
+    <div class="advisory-disclaimer-box" dir="rtl" style="background: #FFFDF7; border: 1.5px solid {CBE_GOLD}; border-right: 5px solid {CBE_NAVY}; border-radius: 10px; padding: 12px 16px; margin-top: 14px; color: {CBE_NAVY}; font-size: 14.5px; font-weight: 700; line-height: 1.75; direction: rtl; text-align: right;">
+        ⚖️ {ADVISORY_DISCLAIMER_TEXT}
+    </div>
+    """
+
+
 def format_rag_html(raw_response: str) -> str:
-    """تحويل الرد القادم من محرك RAG إلى HTML منسق يحافظ على الفقرات والنقاط."""
+    """تحويل الرد القادم من محرك RAG إلى HTML منسق يحافظ على الفقرات والنقاط والتنويه الاسترشادي."""
     if not raw_response:
-        return "<div class='rag-response-box'>⚠️ لم يتم استرجاع نص للإجابة.</div>"
+        return "<div class='rag-response-box' dir='rtl' style='text-align:right;'>⚠️ لم يتم استرجاع نص للإجابة.</div>"
 
     text = str(raw_response).strip()
     text = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", text)
@@ -2309,7 +2342,7 @@ def format_rag_html(raw_response: str) -> str:
 
         if re.match(r"^[-*•]\s+", stripped):
             if not in_list:
-                formatted_lines.append("<ul>")
+                formatted_lines.append("<ul dir='rtl' style='text-align:right;'>")
                 in_list = True
             item_content = re.sub(r"^[-*•]\s+", "", stripped)
             formatted_lines.append(f"<li>{item_content}</li>")
@@ -2329,7 +2362,11 @@ def format_rag_html(raw_response: str) -> str:
     html_body = re.sub(r"(<br>\s*){3,}", "<br><br>", html_body)
 
     if not re.match(r"^\s*<div", html_body, re.IGNORECASE):
-        return f"<div class='rag-response-box' dir='rtl'>{html_body}</div>"
+        html_body = f"<div class='rag-response-box' dir='rtl' style='direction:rtl; text-align:right;'>{html_body}</div>"
+
+    if ADVISORY_DISCLAIMER_TEXT not in html_body:
+        html_body += get_advisory_disclaimer_html()
+
     return html_body
 
 
@@ -2346,70 +2383,153 @@ def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
 
 
-def _set_rtl_paragraph(p):
-    """ضبط اتجاه الفقرة RTL في مستندات python-docx."""
-    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+def _set_rtl_paragraph(p, align=None):
+    """ضبط اتجاه الفقرة والـ Runs من اليمين إلى اليسار (RTL) بالكامل في مستندات Word."""
+    p.alignment = align if align is not None else WD_ALIGN_PARAGRAPH.RIGHT
     pPr = p._p.get_or_add_pPr()
-    bidi = OxmlElement("w:bidi")
-    pPr.append(bidi)
+    if pPr.find(qn("w:bidi")) is None:
+        bidi = OxmlElement("w:bidi")
+        pPr.append(bidi)
+    for r in p.runs:
+        r.font.name = "Cairo"
+        rPr = r._r.get_or_add_rPr()
+        if rPr.find(qn("w:rtl")) is None:
+            rPr.append(OxmlElement("w:rtl"))
+        rFonts = rPr.find(qn("w:rFonts"))
+        if rFonts is None:
+            rFonts = OxmlElement("w:rFonts")
+            rPr.append(rFonts)
+        rFonts.set(qn("w:cs"), "Cairo")
+        rFonts.set(qn("w:ascii"), "Cairo")
+        rFonts.set(qn("w:hAnsi"), "Cairo")
+
+
+def _set_cell_shading(cell, hex_color: str):
+    """تلوين خلفية خلية الجدول في Word."""
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:fill="{hex_color}"/>')
+    cell._tc.get_or_add_tcPr().append(shading)
+
+
+def _set_cell_borders(cell, hex_color: str = "C5A059", sz: str = "12"):
+    """تعيين حدود جمالية لخلية الجدول في Word."""
+    tcPr = cell._tc.get_or_add_tcPr()
+    borders = parse_xml(
+        f'<w:tcBorders {nsdecls("w")}>'
+        f'<w:top w:val="single" w:sz="{sz}" w:space="0" w:color="{hex_color}"/>'
+        f'<w:bottom w:val="single" w:sz="{sz}" w:space="0" w:color="{hex_color}"/>'
+        f'<w:left w:val="single" w:sz="{sz}" w:space="0" w:color="{hex_color}"/>'
+        f'<w:right w:val="single" w:sz="24" w:space="0" w:color="002B49"/>'
+        f'</w:tcBorders>'
+    )
+    tcPr.append(borders)
 
 
 def build_native_docx(title: str, subtitle: str, html_body: str) -> tuple[bytes, str, str]:
-    """تحويل المحتوى إلى ملف Word (.docx) أصلي 100% مع ترويسة وتذييل رسمي واتجاه RTL."""
+    """تحويل المحتوى إلى ملف Word (.docx) أصلي منسق بألوان المنصة واتجاه RTL ومزود بالتنويه الاسترشادي."""
     if HAS_PYTHON_DOCX:
         doc = Document()
         section = doc.sections[0]
+        section.top_margin = Inches(0.85)
+        section.bottom_margin = Inches(0.85)
+        section.left_margin = Inches(0.85)
+        section.right_margin = Inches(0.85)
 
+        # الترويسة العلوية الرسمية
         header = section.header
         hp = header.paragraphs[0]
-        hp.text = "المنصة الوطنية الذكية لحوكمة القطاع المصرفي وتقارير الاستدامة (SSGI)"
-        _set_rtl_paragraph(hp)
+        hp.text = "🏛️ المنصة الوطنية الذكية لحوكمة القطاع المصرفي وتقارير الاستدامة (رصين - SSGI)"
+        _set_rtl_paragraph(hp, WD_ALIGN_PARAGRAPH.RIGHT)
         if hp.runs:
-            hp.runs[0].font.size = Pt(9)
-            hp.runs[0].font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+            hp.runs[0].font.size = Pt(9.5)
+            hp.runs[0].font.bold = True
+            hp.runs[0].font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
 
+        # التذييل السفلي الرسمي مع التنويه الاسترشادي
         footer = section.footer
         fp = footer.paragraphs[0]
-        fp.text = f"جميع الحقوق محفوظة للدراسة البحثية © 2026 | تاريخ التوليد: {datetime.now().strftime('%Y-%m-%d')}"
-        _set_rtl_paragraph(fp)
+        fp.text = f"{ADVISORY_DISCLAIMER_TEXT}\nجميع الحقوق محفوظة للدراسة البحثية © 2026 | تاريخ التوليد: {datetime.now().strftime('%Y-%m-%d')}"
+        _set_rtl_paragraph(fp, WD_ALIGN_PARAGRAPH.RIGHT)
         if fp.runs:
-            fp.runs[0].font.size = Pt(9)
-            fp.runs[0].font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+            fp.runs[0].font.size = Pt(8.5)
+            fp.runs[0].font.color.rgb = RGBColor(0x47, 0x55, 0x69)
 
-        h_main = doc.add_heading(clean_text(title), level=0)
-        h_main.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        if h_main.runs:
-            h_main.runs[0].font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
+        # بطاقة العنوان الرئيسية في أعلى التقرير
+        banner_tbl = doc.add_table(rows=1, cols=1)
+        banner_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tblPr = banner_tbl._tbl.tblPr
+        if tblPr.find(qn("w:bidiVisual")) is None:
+            tblPr.append(OxmlElement("w:bidiVisual"))
+        banner_cell = banner_tbl.cell(0, 0)
+        _set_cell_shading(banner_cell, "002B49")
+        _set_cell_borders(banner_cell, hex_color="C5A059", sz="16")
+
+        bp_title = banner_cell.paragraphs[0]
+        r_title = bp_title.add_run(clean_text(title))
+        r_title.font.size = Pt(16)
+        r_title.font.bold = True
+        r_title.font.color.rgb = RGBColor(0xC5, 0xA0, 0x59)
+        _set_rtl_paragraph(bp_title, WD_ALIGN_PARAGRAPH.CENTER)
 
         if subtitle:
-            p_sub = doc.add_paragraph(clean_text(subtitle))
-            p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            if p_sub.runs:
-                p_sub.runs[0].font.size = Pt(11)
-                p_sub.runs[0].font.color.rgb = RGBColor(0xC5, 0xA0, 0x59)
+            bp_sub = banner_cell.add_paragraph()
+            r_sub = bp_sub.add_run(clean_text(subtitle))
+            r_sub.font.size = Pt(11)
+            r_sub.font.color.rgb = RGBColor(0xF8, 0xFA, 0xFC)
+            _set_rtl_paragraph(bp_sub, WD_ALIGN_PARAGRAPH.CENTER)
 
-        normalized = re.sub(r"<(br|hr)\s*/?>", "\n", html_body, flags=re.IGNORECASE)
+        doc.add_paragraph()
+
+        # معالجة متن التقرير مع إزالة أي تكرار سابق للتنويه لإدراجه في إطار موحد في الخاتمة
+        clean_html = html_body.replace(ADVISORY_DISCLAIMER_TEXT, "")
+        normalized = re.sub(r"<(br|hr)\s*/?>", "\n", clean_html, flags=re.IGNORECASE)
         normalized = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", normalized, flags=re.IGNORECASE)
         normalized = re.sub(r"<li[^>]*>", "• ", normalized, flags=re.IGNORECASE)
         normalized = re.sub(r"<h[1-4][^>]*>", "### ", normalized, flags=re.IGNORECASE)
 
         for raw_line in normalized.splitlines():
             line = clean_text(raw_line)
-            if not line:
+            if not line or line == "⚖️":
                 continue
             if line.startswith("### "):
                 sec_title = line[4:].strip()
                 if sec_title:
                     hd = doc.add_heading(sec_title, level=2)
-                    _set_rtl_paragraph(hd)
+                    _set_rtl_paragraph(hd, WD_ALIGN_PARAGRAPH.RIGHT)
                     if hd.runs:
+                        hd.runs[0].font.size = Pt(13)
+                        hd.runs[0].font.bold = True
                         hd.runs[0].font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
             elif line.startswith("• "):
-                p = doc.add_paragraph(line[2:].strip(), style="List Bullet")
-                _set_rtl_paragraph(p)
+                p = doc.add_paragraph(style="List Bullet")
+                run = p.add_run(line[2:].strip())
+                run.font.size = Pt(11.5)
+                run.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+                _set_rtl_paragraph(p, WD_ALIGN_PARAGRAPH.RIGHT)
             else:
-                p = doc.add_paragraph(line)
-                _set_rtl_paragraph(p)
+                p = doc.add_paragraph()
+                run = p.add_run(line)
+                run.font.size = Pt(11.5)
+                run.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+                _set_rtl_paragraph(p, WD_ALIGN_PARAGRAPH.RIGHT)
+
+        doc.add_paragraph()
+
+        # صندوق التنويه الاسترشادي المبرز بالذهبي الملكي والأزرق المصرفي في نهاية كل تقرير
+        disc_tbl = doc.add_table(rows=1, cols=1)
+        disc_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        d_tblPr = disc_tbl._tbl.tblPr
+        if d_tblPr.find(qn("w:bidiVisual")) is None:
+            d_tblPr.append(OxmlElement("w:bidiVisual"))
+        disc_cell = disc_tbl.cell(0, 0)
+        _set_cell_shading(disc_cell, "FFFDF7")
+        _set_cell_borders(disc_cell, hex_color="C5A059", sz="12")
+
+        dp = disc_cell.paragraphs[0]
+        r_disc = dp.add_run(f"⚖️ {ADVISORY_DISCLAIMER_TEXT}")
+        r_disc.font.size = Pt(10.5)
+        r_disc.font.bold = True
+        r_disc.font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
+        _set_rtl_paragraph(dp, WD_ALIGN_PARAGRAPH.RIGHT)
 
         buf = io.BytesIO()
         doc.save(buf)
@@ -2419,14 +2539,18 @@ def build_native_docx(title: str, subtitle: str, html_body: str) -> tuple[bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
 
+    body_with_disc = html_body if ADVISORY_DISCLAIMER_TEXT in html_body else (html_body + get_advisory_disclaimer_html())
     fallback_html = f"""
-    <html dir="rtl">
+    <html dir="rtl" lang="ar">
     <head><meta charset="utf-8"><title>{title}</title></head>
-    <body style="font-family: 'Cairo', Arial, sans-serif; text-align: right; direction: rtl; line-height: 1.8;">
-        <h1 style="color: {CBE_NAVY}; text-align: center;">{title}</h1>
-        <p style="text-align: center; color: {CBE_GOLD};">{subtitle}</p>
-        <hr>
-        {html_body}
+    <body style="font-family: 'Cairo', 'Tajawal', Arial, sans-serif; text-align: right; direction: rtl; line-height: 1.85; color: #0F172A;">
+        <div style="background: {CBE_NAVY}; color: #FFFFFF; padding: 18px; border-radius: 10px; border-bottom: 4px solid {CBE_GOLD}; text-align: center;">
+            <h1 style="color: {CBE_GOLD}; margin: 0 0 6px 0;">{title}</h1>
+            <p style="color: #F8FAFC; margin: 0;">{subtitle}</p>
+        </div>
+        <div style="margin-top: 16px; direction: rtl; text-align: right;">
+            {body_with_disc}
+        </div>
     </body>
     </html>
     """
@@ -2531,6 +2655,7 @@ _DEFAULT_SESSION_STATE = {
     "survey_submitted_by_user": False,
     "history_state": [],
     "rag_query_history": [],
+    "rag_stream_cache": {},
     "simulated_results_dict": {},
     "decision_results_dict": {},
     "query_text_box": "",
@@ -2877,12 +3002,34 @@ with tab_home:
             <span class="tour-nav-arrow">انتقال للقسم ⬅️</span>
         </div>
         """, unsafe_allow_html=True)
+
 # ------------------------------------------------------------------------------
-# التبويب الأول: اسأل رصين (مربوط مباشرة بمحرك Gemini Hybrid RAG)
+# التبويب الأول: اسأل رصين (مربوط مباشرة بمحرك Gemini Hybrid RAG مع البث التدريجي)
 # ------------------------------------------------------------------------------
-@st.cache_data(show_spinner=False, ttl=1800, max_entries=50)
-def cached_rag_query(bank_name: str, question: str, cache_version: str = RAG_CACHE_VERSION) -> str:
-    return process_rag_gemini_query(bank_name, question)
+def _extract_stream_chunk_text(chunk_obj) -> tuple[str | None, str | None, bool]:
+    """استخلاص نص التحديث أو حالة التقدم أو النتيجة النهائية من مولد البث التدريجي أياً كان شكله."""
+    if chunk_obj is None:
+        return None, None, False
+    if isinstance(chunk_obj, str):
+        return chunk_obj, None, False
+    if isinstance(chunk_obj, dict):
+        if chunk_obj.get("type") == "status":
+            return None, str(chunk_obj.get("message") or chunk_obj.get("text") or ""), False
+        if chunk_obj.get("type") == "final":
+            return str(chunk_obj.get("text") or chunk_obj.get("answer") or ""), None, True
+        txt = chunk_obj.get("delta") or chunk_obj.get("text") or chunk_obj.get("content")
+        return (str(txt) if txt is not None else None), None, bool(chunk_obj.get("is_final", False))
+
+    cls_name = type(chunk_obj).__name__
+    if cls_name == "StreamStatus" or hasattr(chunk_obj, "status_msg") or (hasattr(chunk_obj, "message") and not hasattr(chunk_obj, "final_text")):
+        msg = getattr(chunk_obj, "message", None) or getattr(chunk_obj, "status_msg", None) or getattr(chunk_obj, "text", "")
+        return None, str(msg), False
+    if cls_name == "StreamFinal" or hasattr(chunk_obj, "final_text") or hasattr(chunk_obj, "answer"):
+        fin = getattr(chunk_obj, "final_text", None) or getattr(chunk_obj, "answer", None) or getattr(chunk_obj, "text", "")
+        return str(fin), None, True
+    if hasattr(chunk_obj, "text"):
+        return str(getattr(chunk_obj, "text")), None, False
+    return str(chunk_obj), None, False
 
 
 if "last_rag_result" not in st.session_state:
@@ -2892,7 +3039,7 @@ with tab1:
     st.markdown("""
     <div dir="rtl" style="text-align: right; margin-bottom: 20px;">
         <h3 style="color: #002B49; font-weight: 800; font-size: clamp(16px, 4vw, 20px); margin-bottom: 4px;">🎯 تحليل واستخلاص البيانات الذكي</h3>
-        <p style="color: #475569; font-size: clamp(13px, 3.2vw, 14px);">استعراض الإجابات التحليلية المستندة إلى أرشيف التقارير والأطر الرقابية للقطاع المصرفي المصري.</p>
+        <p style="color: #475569; font-size: clamp(13px, 3.2vw, 14px);">استعراض الإجابات التحليلية المستندة إلى أرشيف التقارير والأطر الرقابية للقطاع المصرفي المصري بشكل لحظي متتابع.</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -2953,6 +3100,7 @@ with tab1:
             ask_submit_btn = st.button("🚀 تقديم السؤال", use_container_width=True, type="primary")
         with col_sub2:
             if st.button("🔄 تحديث", use_container_width=True, help="مسح الردود المخزنة مؤقتاً وإعادة التوليد"):
+                st.session_state.rag_stream_cache = {}
                 st.cache_data.clear()
                 st.toast("✅ تم مسح الذاكرة المؤقتة بنجاح.")
         st.markdown('</div>', unsafe_allow_html=True)
@@ -2964,28 +3112,74 @@ with tab1:
 
         if should_execute:
             st.session_state.trigger_search = False
-            active_q = st.session_state.query_text_box
+            active_q = st.session_state.query_text_box.strip()
 
             if ask_bank_sel == "اختر البنك المصرفي":
                 st.warning("⚠️ يرجى اختيار بنك مصرفي صحيح من القائمة لتنفيذ الاستعلام.")
-            elif not active_q.strip():
+            elif not active_q:
                 st.warning("⚠️ يرجى كتابة أو اختيار سؤال للإجابة عليه.")
             else:
-                skeleton_placeholder = st.empty()
-                skeleton_html = flat_html("""
-                <div class="skeleton-card">
-                    <div class="skeleton-line skeleton-title"></div>
-                    <div class="skeleton-line skeleton-badge"></div>
-                    <div class="skeleton-line skeleton-body-1"></div>
-                    <div class="skeleton-line skeleton-body-2"></div>
-                </div>
-                """)
-                skeleton_placeholder.markdown(skeleton_html, unsafe_allow_html=True)
+                cache_key = f"{RAG_CACHE_VERSION}::{ask_bank_sel}::{active_q}"
+                status_placeholder = st.empty()
+                stream_placeholder = st.empty()
 
-                full_response = cached_rag_query(ask_bank_sel, active_q, RAG_CACHE_VERSION)
+                if cache_key in st.session_state.rag_stream_cache:
+                    # عرض تدريجي سريع جداً من الذاكرة المؤقتة
+                    full_response = st.session_state.rag_stream_cache[cache_key]
+                    words = full_response.split(" ")
+                    accumulated = ""
+                    step_size = max(1, len(words) // 25)
+                    for idx_w in range(0, len(words), step_size):
+                        accumulated = " ".join(words[: idx_w + step_size])
+                        stream_placeholder.markdown(
+                            f"<div class='rag-response-box' dir='rtl' style='direction:rtl; text-align:right;'>{accumulated} ▌</div>",
+                            unsafe_allow_html=True,
+                        )
+                        time.sleep(0.025)
+                else:
+                    # البث الحي التدريجي (Real-Time Streaming) من محرك bank_rag_engine
+                    status_placeholder.markdown(
+                        '<div class="streaming-status-pill" dir="rtl"><span class="streaming-dot"></span> جاري البحث في أرشيف التقارير الرقابية واستخلاص الأدلة...</div>',
+                        unsafe_allow_html=True,
+                    )
+                    accumulated_text = ""
+                    final_override_text = None
+
+                    try:
+                        stream_iter = stream_rag_gemini_query(ask_bank_sel, active_q)
+                        for raw_chunk in stream_iter:
+                            chunk_txt, status_msg, is_final = _extract_stream_chunk_text(raw_chunk)
+                            if status_msg:
+                                status_placeholder.markdown(
+                                    f'<div class="streaming-status-pill" dir="rtl"><span class="streaming-dot"></span> {status_msg}</div>',
+                                    unsafe_allow_html=True,
+                                )
+                            if is_final and chunk_txt:
+                                final_override_text = chunk_txt
+                            elif chunk_txt:
+                                status_placeholder.markdown(
+                                    '<div class="streaming-status-pill" dir="rtl"><span class="streaming-dot"></span> جاري صياغة الإجابة التحليلية الموثقة...</div>',
+                                    unsafe_allow_html=True,
+                                )
+                                accumulated_text += chunk_txt
+                                live_preview = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", accumulated_text).replace("\n", "<br>")
+                                stream_placeholder.markdown(
+                                    f"<div class='rag-response-box' dir='rtl' style='direction:rtl; text-align:right;'>{live_preview} ▌</div>",
+                                    unsafe_allow_html=True,
+                                )
+
+                        full_response = (final_override_text or accumulated_text).strip()
+                        if not full_response:
+                            full_response = process_rag_gemini_query(ask_bank_sel, active_q)
+                    except Exception:
+                        full_response = process_rag_gemini_query(ask_bank_sel, active_q)
+
+                    st.session_state.rag_stream_cache[cache_key] = full_response
+
+                status_placeholder.empty()
+                stream_placeholder.empty()
+
                 formatted_answer = format_rag_html(full_response)
-                skeleton_placeholder.empty()
-
                 now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 st.session_state.last_rag_result = {
                     "bank": ask_bank_sel,
@@ -3114,7 +3308,7 @@ def get_ssgi_variables_df():
         ("ثانياً: الحوكمة المؤسسية (IG)", "6. مجلس الإدارة", "6/6 عدد حالات تعارض المصالح المرصودة والمفصح عنها (مؤشر عكسي)"),
 
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/1 عدد أهداف التنمية المستدامة المتبناة رسمياً في الاستراتيجية"),
-        ("ثانياً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/2 نسبة الأهداف المحققة من إجمالي الأهداف المخططة"),
+        ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/2 نسبة الأهداف المحققة من إجمالي الأهداف المخططة"),
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/3 نسبة ميزانية (R&D) والتحول الأخضر إلى إجمالي الميزانية"),
         ("ثالثاً: تقارير الاستدامة (SR)", "1. الاستراتيجية", "1/4 حجم الاستثمار في البنية التحتية المستدامة"),
         ("ثالثاً: تقارير الاستدامة (SR)", "2. التنوع والشمول", "2/1 نسبة تمثيل المرأة في مجلس الإدارة"),
@@ -3176,17 +3370,23 @@ def generate_ssgi_evaluation_excel():
             'bold': True, 'text_wrap': True, 'valign': 'top', 'fg_color': '#002B49',
             'font_color': '#FFFFFF', 'border': 1, 'align': 'center'
         })
-        w_fmt = wb.add_format({'num_format': '0.000%', 'border': 1})
-        in_fmt = wb.add_format({'num_format': '0.0', 'border': 1, 'bg_color': '#FFF9DB'})
-        calc_fmt = wb.add_format({'num_format': '0.000', 'border': 1, 'bg_color': '#F1F5F9'})
+        w_fmt = wb.add_format({'num_format': '0.000%', 'border': 1, 'align': 'right'})
+        in_fmt = wb.add_format({'num_format': '0.0', 'border': 1, 'bg_color': '#FFF9DB', 'align': 'right'})
+        calc_fmt = wb.add_format({'num_format': '0.000', 'border': 1, 'bg_color': '#F1F5F9', 'align': 'right'})
+        rtl_txt_fmt = wb.add_format({'border': 1, 'align': 'right'})
 
         for col_num, value in enumerate(df.columns.values):
             ws.write(0, col_num, value, header_format)
-        for i, w in enumerate(df["الوزن النسبي (AHP)"]):
+        for i, row_data in df.iterrows():
             r = i + 1
-            safe_write_number(ws, r, 4, w, w_fmt)
+            ws.write_number(r, 0, int(row_data["م"]), rtl_txt_fmt)
+            ws.write_string(r, 1, str(row_data["المحور الرئيسي"]), rtl_txt_fmt)
+            ws.write_string(r, 2, str(row_data["البعد الأساسي"]), rtl_txt_fmt)
+            ws.write_string(r, 3, str(row_data["المتغير الفرعي (63 متغيراً)"]), rtl_txt_fmt)
+            safe_write_number(ws, r, 4, row_data["الوزن النسبي (AHP)"], w_fmt)
             ws.write_blank(r, 5, None, in_fmt)
             ws.write_formula(r, 6, f'=IF(F{r+1}="","",E{r+1}*F{r+1})', calc_fmt, "")
+            ws.write_string(r, 7, str(row_data["ملاحظة الإدخال"]), rtl_txt_fmt)
         ws.data_validation(1, 5, n, 5, {
             'validate': 'decimal', 'criteria': 'between', 'minimum': 0, 'maximum': 100,
             'input_title': 'درجة الامتثال', 'input_message': 'أدخل رقماً من 0 إلى 100',
@@ -3203,10 +3403,14 @@ def generate_ssgi_evaluation_excel():
 
         ss = wb.add_worksheet('ملخص_المحاور')
         ss.right_to_left()
-        txt = wb.add_format({'border': 1})
+        txt = wb.add_format({'border': 1, 'align': 'right'})
         pct0 = wb.add_format({'num_format': '0%', 'border': 1, 'align': 'center'})
         num2 = wb.add_format({'num_format': '0.00', 'border': 1, 'align': 'center', 'bold': True})
         bold_gold = wb.add_format({'num_format': '0.00', 'border': 1, 'align': 'center', 'bold': True, 'bg_color': '#C5A059'})
+        disc_fmt = wb.add_format({
+            'bold': True, 'align': 'right', 'valign': 'vcenter',
+            'fg_color': '#FFFDF7', 'font_color': '#002B49', 'border': 1, 'text_wrap': True
+        })
         for c, h in enumerate([
             "المحور الرئيسي", "وزن المحور", "عدد المتغيرات", "المتغيرات المُدخلة",
             "درجة المحور (0-100)", "القيمة المراد إدخالها في المنزلق"
@@ -3236,7 +3440,10 @@ def generate_ssgi_evaluation_excel():
             "المؤشرات العكسية ومقياس التوكيد الخارجي: راجع عمود «ملاحظة الإدخال».",
         ]
         for k, t in enumerate(notes):
-            ss.write(6 + k, 0, t)
+            ss.write(6 + k, 0, t, txt)
+
+        ss.merge_range(10, 0, 10, 5, f"⚖️ {ADVISORY_DISCLAIMER_TEXT}", disc_fmt)
+        ss.set_row(10, 28)
         ss.set_column('A:A', 42)
         ss.set_column('B:D', 16)
         ss.set_column('E:F', 26)
