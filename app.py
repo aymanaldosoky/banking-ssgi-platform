@@ -6289,9 +6289,9 @@ with tab7:
             <p style="margin-bottom: 0;">
                 <b>الباحث:</b> أيمن محمد إبراهيم الدسوقي (مدرس مساعد إدارة المعرفة – معهد التخطيط القومي)<br>
                 <b>تحت إشراف:</b><br>
-                - أ.د. ممدوح عبدالعزيز رفاعي (أستاذ إدارة الأعمال - كلية التجارة - جامعة عين شمس)<br>
-                - أ.د. محمد ماجد صلاح الدين خشبة (أستاذ إدارة الأعمال - مركز التخطيط والتنمية الصناعية - معهد التخطيط القومي)<br>
-                - د. إسلام محمد حجازي (أستاذ مساعد بقسم علوم الحاسب - كلية الحاسبات والمعلومات - جامعة عين شمس)
+- أ.د. ممدوح عبدالعزيز رفاعي (أستاذ إدارة الأعمال - كلية التجارة - جامعة عين شمس)<br>
+- أ.د. محمد ماجد صلاح الدين خشبة (أستاذ إدارة الأعمال - مركز التخطيط والتنمية الصناعية - معهد التخطيط القومي)<br>
+- د. إسلام محمد حجازي (أستاذ مساعد بقسم علوم الحاسب - كلية الحاسبات والمعلومات - جامعة عين شمس)
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -6824,26 +6824,41 @@ with tab7:
                                  help=None if can_submit else "تأكد من أن مجموع الأوزان = 100% وتفعيل مربع التأكيد."):
 
                         if is_external_org:
-                            readiness_answers = {f"جاهزية_البنك_{idx}": None for idx in range(1, 6)}
+                            readiness_ar = {f"جاهزية_البنك_{idx}": None for idx in range(1, 6)}
+                            readiness_en = {f"readiness_{idx}": None for idx in range(1, 6)}
                             avg_readiness = None
                         else:
-                            readiness_answers = {
-                                f"جاهزية_البنك_{idx}": READINESS_LIKERT.get(S.get(f"r{idx}"))
-                                for idx in range(1, 6)
-                            }
-                            r_vals = [v for v in readiness_answers.values() if v is not None]
+                            readiness_ar = {}
+                            readiness_en = {}
+                            for idx in range(1, 6):
+                                raw_r = S.get(f"r{idx}")
+                                if raw_r is None and f"w_r{idx}" in st.session_state:
+                                    raw_r = st.session_state.get(f"w_r{idx}")
+                                val_r = READINESS_LIKERT.get(raw_r)
+                                readiness_ar[f"جاهزية_البنك_{idx}"] = val_r
+                                readiness_en[f"readiness_{idx}"] = val_r
+                            r_vals = [v for v in readiness_en.values() if v is not None]
                             avg_readiness = round(sum(r_vals) / len(r_vals), 2) if r_vals else None
 
-                        answers, axis_scores = {}, {ax: [] for ax in SURVEY_AXES}
+                        answers_ar, answers_en, axis_scores = {}, {}, {ax: [] for ax in SURVEY_AXES}
                         for n in range(1, 36):
-                            val = LIKERT.get(S.get(f"stmt_{n}")) if n in required_stmts else None
-                            answers[f"العبارة_{n}"] = val
+                            raw_s = S.get(f"stmt_{n}")
+                            if raw_s is None and f"w_stmt_{n}" in st.session_state:
+                                raw_s = st.session_state.get(f"w_stmt_{n}")
+                            val = LIKERT.get(raw_s) if n in required_stmts else None
+                            answers_ar[f"العبارة_{n}"] = val
+                            answers_en[f"stmt_{n}"] = val
                         for ax in axes_required:
-                            axis_scores[ax] = [answers[f"العبارة_{n}"] for n in SURVEY_AXES[ax]["nums"]]
+                            axis_scores[ax] = [answers_ar[f"العبارة_{n}"] for n in SURVEY_AXES[ax]["nums"]]
 
                         def _avg(ax):
                             sc = axis_scores[ax]
                             return round(sum(sc) / len(sc), 2) if ax in axes_required and sc else None
+
+                        avg_sip_val = _avg("SIP")
+                        avg_sr_val = _avg("SR")
+                        avg_ig_val = _avg("IG")
+                        avg_usability_val = _avg("USABILITY")
 
                         resp_id = f"SRV-{datetime.now().strftime('%y%m%d%H%M%S')}-{uuid.uuid4().hex[:4].upper()}"
                         raw_name = st.session_state.get("w_name") if st.session_state.get("w_name") is not None else S.get("name", "")
@@ -6859,7 +6874,40 @@ with tab7:
                         else:
                             final_entity_name = clean_text(S.get("bank", ""))
 
+                        survey_route_label = (
+                            ("شامل - تقييم خارجي (35 عبارة)" if is_full_assessment else f"مخصص - تقييم خارجي ({total_req_count} عبارة)")
+                            if is_external_org else
+                            ("شامل (35 عبارة)" if is_full_assessment else f"مخصص ({total_req_count} عبارة)")
+                        )
+                        submitted_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+                        # سجل موحد يحتوي على المفاتيح الإنجليزية (المطابقة لأعمدة Supabase) والعربية (للتوافق الكامل)
                         rec = {
+                            # المفاتيح الإنجليزية لقاعدة بيانات Supabase
+                            "response_id": resp_id,
+                            "respondent_name": clean_text(raw_name),
+                            "bank_name": final_entity_name,
+                            "org_type": clean_text(S.get("org", "")),
+                            "degree": clean_text(S.get("sci", "")),
+                            "specialty": clean_text(S.get("spec", "")),
+                            "job_level": clean_text(S.get("job", "")),
+                            "exp_years": S.get("exp", ""),
+                            "is_listed": S.get("listed", ""),
+                            "survey_route": survey_route_label,
+                            "avg_readiness": avg_readiness,
+                            "w_sip": int(S.get("w_sip", 40)),
+                            "w_ig": int(S.get("w_ig", 30)),
+                            "w_sr": int(S.get("w_sr", 30)),
+                            "avg_sip": avg_sip_val,
+                            "avg_ig": avg_ig_val,
+                            "avg_sr": avg_sr_val,
+                            "avg_usability": avg_usability_val,
+                            **readiness_en,
+                            **answers_en,
+                            "comments": clean_text(raw_comments),
+                            "submitted_at": submitted_ts,
+
+                            # المفاتيح العربية للتوافق مع أي دالة تقرأ بالمسميات العربية وملف CSV
                             "معرف الاستجابة": resp_id,
                             "الاسم (اختياري)": clean_text(raw_name),
                             "اسم البنك": final_entity_name,
@@ -6869,26 +6917,34 @@ with tab7:
                             "المستوى الوظيفي": clean_text(S.get("job", "")),
                             "سنوات الخبرة": S.get("exp", ""),
                             "مقيدة بالبورصة": S.get("listed", ""),
-                            "مسار الاستبيان": (
-                                ("شامل - تقييم خارجي (35 عبارة)" if is_full_assessment else f"مخصص - تقييم خارجي ({total_req_count} عبارة)")
-                                if is_external_org else
-                                ("شامل (35 عبارة)" if is_full_assessment else f"مخصص ({total_req_count} عبارة)")
-                            ),
+                            "مسار الاستبيان": survey_route_label,
                             "متوسط الجاهزية الحالية للبنك": avg_readiness,
                             "وزن منصات المعلومات (%)": int(S.get("w_sip", 40)),
                             "وزن الحوكمة المؤسسية (%)": int(S.get("w_ig", 30)),
                             "وزن تقارير الاستدامة (%)": int(S.get("w_sr", 30)),
                             **{SURVEY_AXES[ax]["avg_col"]: _avg(ax) for ax in SURVEY_AXES},
-                            **readiness_answers,
-                            **answers,
+                            **readiness_ar,
+                            **answers_ar,
                             "ملاحظات ومقترحات إضافية": clean_text(raw_comments),
-                            "وقت الإرسال": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                            "وقت الإرسال": submitted_ts,
                         }
                         try:
                             save_survey_to_cloud(rec)
+                            # تحديث احتياطي مباشر لقيم الجاهزية في Supabase لضمان عدم تجاهلها في أي دالة حفظ
+                            try:
+                                if "supabase" in globals() and supabase is not None:
+                                    supabase.table("survey_responses").update({
+                                        "avg_readiness": avg_readiness,
+                                        **readiness_en,
+                                        "avg_usability": avg_usability_val,
+                                    }).eq("response_id", resp_id).execute()
+                            except Exception:
+                                pass
+
                             try:
                                 current_surveys = load_survey_log_from_file()
-                                current_surveys.append(rec)
+                                ar_only_rec = {k: v for k, v in rec.items() if not k.isascii()}
+                                current_surveys.append(ar_only_rec)
                                 pd.DataFrame(current_surveys).to_csv(SURVEY_LOG_FILE, index=False, encoding="utf-8-sig")
                             except Exception:
                                 pass
@@ -6898,7 +6954,7 @@ with tab7:
                             if "sdraft" in st.query_params:
                                 del st.query_params["sdraft"]
                             sync_survey_browser_backup()
-                            st.success("✅ تم حفظ الاستجابة بنجاح في السحابة!")
+                            st.success("✅ تم حفظ الاستجابة بنجاح في السحابة (متضمنة مؤشرات الجاهزية والمحاور كافة)!")
                             st.rerun()
                         except Exception as e:
                             st.error(f"❌ حدث خطأ أثناء حفظ الاستجابة في السحابة: {e}")
@@ -6973,11 +7029,50 @@ with tab7:
             if sr_col and df_surveys[sr_col].notna().any():
                 m4.metric("متوسط محور SR (من 5)", f"{df_surveys[sr_col].mean():.2f}")
 
-            st.dataframe(df_surveys, use_container_width=True)
+            # توحيد وتنظيف الأعمدة المكررة (مثل stmt_32..35 مع العبارة_32..35) وتعريب رؤوس الجدول عند التصدير
+            df_export = df_surveys.copy()
+            for n_idx in range(1, 36):
+                en_c, ar_c = f"stmt_{n_idx}", f"العبارة_{n_idx}"
+                if en_c in df_export.columns and ar_c in df_export.columns:
+                    df_export[ar_c] = df_export[ar_c].combine_first(df_export[en_c])
+                    df_export.drop(columns=[en_c], inplace=True)
+                elif en_c in df_export.columns:
+                    df_export.rename(columns={en_c: ar_c}, inplace=True)
+
+            ar_col_map = {
+                "response_id": "معرف الاستجابة",
+                "respondent_name": "الاسم (اختياري)",
+                "bank_name": "اسم البنك / جهة العمل",
+                "org_type": "طبيعة المؤسسة",
+                "degree": "المؤهل العلمي",
+                "specialty": "مجال التخصص الوظيفي",
+                "job_level": "المستوى الوظيفي",
+                "exp_years": "سنوات الخبرة",
+                "is_listed": "مقيدة بالبورصة",
+                "survey_route": "مسار الاستبيان",
+                "avg_readiness": "متوسط الجاهزية الحالية للبنك",
+                "readiness_1": "جاهزية_البنك_1 (البنية التحتية الرقمية)",
+                "readiness_2": "جاهزية_البنك_2 (توظيف الذكاء الاصطناعي)",
+                "readiness_3": "جاهزية_البنك_3 (وجود إدارة للاستدامة ESG)",
+                "readiness_4": "جاهزية_البنك_4 (انتظام تقارير الاستدامة)",
+                "readiness_5": "جاهزية_البنك_5 (اعتماد لوحات المؤشرات)",
+                "w_sip": "وزن منصات المعلومات (%)",
+                "w_ig": "وزن الحوكمة المؤسسية (%)",
+                "w_sr": "وزن تقارير الاستدامة (%)",
+                "avg_sip": "متوسط محور منصات المعلومات (SIP)",
+                "avg_ig": "متوسط محور الحوكمة المؤسسية (IG)",
+                "avg_sr": "متوسط محور تقارير الاستدامة (SR)",
+                "avg_usability": "متوسط قابلية الاستخدام والجدوى",
+                "comments": "ملاحظات ومقترحات إضافية",
+                "submitted_at": "وقت الإرسال",
+            }
+            df_export.rename(columns={k: v for k, v in ar_col_map.items() if k in df_export.columns}, inplace=True)
+
+            st.dataframe(df_export, use_container_width=True)
 
             buffer = io.BytesIO()
             with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
-                df_surveys.to_excel(writer, index=False, sheet_name='استجابات الاستبيان')
+                df_export.to_excel(writer, index=False, sheet_name='استجابات الاستبيان')
             excel_data = buffer.getvalue()
 
             st.download_button(
@@ -6989,7 +7084,6 @@ with tab7:
             )
         else:
             st.info("📋 لم يتم تسجيل أي استجابات في قاعدة البيانات السحابية (Supabase) حتى الآن.")
-
 # ------------------------------------------------------------------------------
 # التبويب الثامن: دليل المستخدم الرسمي للمنصة والتوثيق المنهجي الشامل
 # ------------------------------------------------------------------------------
