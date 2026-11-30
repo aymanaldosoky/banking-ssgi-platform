@@ -6145,6 +6145,76 @@ with tab7:
     """, unsafe_allow_html=True)
 
     # ==========================================================================
+    # دالة مساعدة لضمان كتابة حقول الجاهزية في Supabase مهما كانت طريقة الاتصال
+    # ==========================================================================
+    def _force_update_readiness_in_db(resp_id: str, readiness_payload: dict) -> tuple[bool, str]:
+        """تحديث أعمدة الجاهزية مباشرة في جدول survey_responses عبر أي اتصال متاح في التطبيق."""
+        # 1) عبر عميل supabase إن وجد في النطاق العام
+        for client_name in ("supabase", "supabase_client", "sb_client", "db_client"):
+            client_obj = globals().get(client_name)
+            if client_obj is not None and hasattr(client_obj, "table"):
+                try:
+                    client_obj.table("survey_responses").update(readiness_payload).eq("response_id", resp_id).execute()
+                    return True, f"updated via {client_name}"
+                except Exception as e:
+                    last_err = str(e)
+
+        # 2) عبر دالة اتصال SQL / psycopg2 / sqlalchemy إن وجدت في النطاق العام أو st.secrets
+        db_url = None
+        try:
+            for key_candidate in ("DATABASE_URL", "DB_URL", "SUPABASE_DB_URL", "POSTGRES_URL"):
+                if key_candidate in st.secrets:
+                    db_url = st.secrets[key_candidate]
+                    break
+            if not db_url and "connections" in st.secrets and "sql" in st.secrets["connections"]:
+                db_url = st.secrets["connections"]["sql"].get("url")
+        except Exception:
+            pass
+
+        sql_set = ", ".join([f"{col} = %s" for col in readiness_payload.keys()])
+        sql_vals = list(readiness_payload.values()) + [resp_id]
+        update_query = f"UPDATE survey_responses SET {sql_set} WHERE response_id = %s;"
+
+        # تجربة دوال الاتصال المعرفة في app.py
+        for fn_name in ("get_db_connection", "get_connection", "connect_db", "get_pg_conn"):
+            fn_obj = globals().get(fn_name)
+            if callable(fn_obj):
+                try:
+                    conn = fn_obj()
+                    cur = conn.cursor()
+                    cur.execute(update_query, sql_vals)
+                    conn.commit()
+                    cur.close()
+                    return True, f"updated via {fn_name}"
+                except Exception as e:
+                    last_err = str(e)
+
+        # تجربة الاتصال المباشر بـ psycopg2 أو sqlalchemy باستخدام db_url
+        if db_url:
+            try:
+                import psycopg2
+                with psycopg2.connect(db_url) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(update_query, sql_vals)
+                    conn.commit()
+                return True, "updated via psycopg2"
+            except Exception as e:
+                last_err = str(e)
+
+            try:
+                from sqlalchemy import create_engine, text
+                engine = create_engine(db_url)
+                named_set = ", ".join([f"{col} = :{col}" for col in readiness_payload.keys()])
+                params = {**readiness_payload, "resp_id": resp_id}
+                with engine.begin() as conn:
+                    conn.execute(text(f"UPDATE survey_responses SET {named_set} WHERE response_id = :resp_id"), params)
+                return True, "updated via sqlalchemy"
+            except Exception as e:
+                last_err = str(e)
+
+        return False, locals().get("last_err", "no direct db handle found")
+
+    # ==========================================================================
     # دوال الحماية والاستعادة التلقائية للاستبيان ضد F5 / Refresh
     # ==========================================================================
     def _encode_survey_draft(store_dict: dict, step_val: int) -> str:
@@ -6389,7 +6459,6 @@ with tab7:
 
         # القسم الثاني (30 عبارة) + القسم الثالث (5 عبارات قابلية الاستخدام والثقة والجدوى)
         STMT_TEXTS = {
-            # المحور الأول: منصات المعلومات الذكية (SIP) — 8 عبارات / 4 أبعاد
             1: "تساهم المنصة الذكية في تجميع البيانات التاريخية والحالية من مصادر متعددة وتنظيمها في إطار مركزي واضح.",
             2: "يضمن الاعتماد على آليات الاسترجاع الذكي المعتمدة على الوثائق المرجعية دقة الإجابات المستخرجة والحد من المعلومات غير الموثقة.",
             3: "يسهم تطبيق العمل بالمنصة في تقليل الاعتماد البشري في إعداد التقارير، مما يخفض الأخطاء والتحيزات.",
@@ -6398,8 +6467,6 @@ with tab7:
             6: "تساهم أدوات المراجعة والتحليل الذكي بالمنصة في دعم الكشف المبكر عن أي تناقض في الإفصاحات أو مؤشرات \"الغسل الأخضر\" (Greenwashing).",
             7: "تم تصميم بنية المنصة بصورة مرنة تسمح مستقبلاً بالتكامل الآمن مع الأنظمة المصرفية القائمة لضمان انسيابية البيانات.",
             8: "توفر آليات الفلترة المحلية وضوابط الصلاحيات والتشفير بالمنصة ضمانة مناسبة لحماية السرية المصرفية وأمن المعلومات.",
-
-            # المحور الثاني: تقارير الاستدامة (SR) — 10 عبارات / 5 أبعاد
             9: "تساعد مخرجات المنصة في ربط أهداف التنمية المستدامة (SDGs) ورؤية مصر 2030 بالخطة الاستراتيجية للبنك بشكل أكثر وضوحاً.",
             10: "توضح التقارير التقييمية الصادرة عن المنصة الجوانب الاستراتيجية والاقتصادية لتبني ممارسات التمويل المستدام.",
             11: "توفر المنصة إطاراً لدعم تحليل وعرض مؤشرات كفاءة استهلاك الموارد الداخلية (الطاقة، المياه، الورق) عند إتاحة البيانات اللازمة.",
@@ -6410,8 +6477,6 @@ with tab7:
             16: "يتيح \"محاكي السياسات\" بالمنصة صياغة مستهدفات كمية محددة لكل محور من محاور الاستدامة وتقدير أثرها المتوقع.",
             17: "تساعد المنصة في تجميع وتحليل الإفصاحات المرتبطة بالشمول المالي ووصول الخدمات المصرفية للفئات والمناطق الأكثر احتياجاً.",
             18: "تساعد أدوات تحليل التقارير بالمنصة في استخراج ومقارنة مؤشرات التنوع وتكافؤ الفرص وتمكين المرأة الواردة في التقارير المؤسسية.",
-
-            # المحور الثالث: الحوكمة المؤسسية (IG) — 12 عبارات / 6 أبعاد
             19: "تساهم التقارير الذكية ولوحات العرض بالمنصة في تقليص فجوة عدم تماثل المعلومات بين الإدارة التنفيذية وأصحاب المصلحة.",
             20: "ترفع مخرجات المنصة من جودة ووضوح الإفصاح المؤسسي عبر تحويل البيانات السردية المعقدة إلى مؤشرات كمية قابلة للمقارنة.",
             21: "تعزز المنصة من قدرة لجان المراجعة والرقابة الداخلية على تتبع الأثر الفعلي لقرارات الاستدامة والحوكمة.",
@@ -6424,8 +6489,6 @@ with tab7:
             28: "يضمن التوثيق الآلي لسجلات التقييم والتقارير التنفيذية بالمنصة الالتزام الكامل بأطر الحوكمة الرقابية المعتمدة.",
             29: "تسهم لوحات المعلومات التفاعلية والتقرير التنفيذي بالمنصة في دعم مجلس الإدارة بالرقابة الاستباقية وسرعة اتخاذ القرار.",
             30: "توفر المنصة رؤية شاملة لمجلس الإدارة لمتابعة التوازن بين الأداء المالي والالتزام البيئي والمؤسسي طويل الأجل.",
-
-            # القسم الثالث: قابلية الاستخدام والثقة والجدوى التطبيقية للمنصة (5 عبارات)
             31: "(وضوح الواجهة): تتسم واجهة المنصة بوضوح التصميم وتنظيم العرض البصري بما ييسر قراءة المؤشرات والتقارير.",
             32: "(سهولة الاستخدام): يسهل التنقل بين وحدات المنصة التحليلية (المستشار الذكي، المؤشر المركب، ومحاكي السياسات) دون الحاجة لخبرة برمجية متخصصة.",
             33: "(الفائدة المتوقعة): توفر أدوات المنصة قيمة عملية ملموسة تسهم في توفير الوقت والجهد المبذولين في إعداد ومراجعة تقارير الاستدامة والحوكمة.",
@@ -6881,9 +6944,7 @@ with tab7:
                         )
                         submitted_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-                        # سجل موحد يحتوي على المفاتيح الإنجليزية (المطابقة لأعمدة Supabase) والعربية (للتوافق الكامل)
                         rec = {
-                            # المفاتيح الإنجليزية لقاعدة بيانات Supabase
                             "response_id": resp_id,
                             "respondent_name": clean_text(raw_name),
                             "bank_name": final_entity_name,
@@ -6907,7 +6968,6 @@ with tab7:
                             "comments": clean_text(raw_comments),
                             "submitted_at": submitted_ts,
 
-                            # المفاتيح العربية للتوافق مع أي دالة تقرأ بالمسميات العربية وملف CSV
                             "معرف الاستجابة": resp_id,
                             "الاسم (اختياري)": clean_text(raw_name),
                             "اسم البنك": final_entity_name,
@@ -6930,16 +6990,13 @@ with tab7:
                         }
                         try:
                             save_survey_to_cloud(rec)
-                            # تحديث احتياطي مباشر لقيم الجاهزية في Supabase لضمان عدم تجاهلها في أي دالة حفظ
-                            try:
-                                if "supabase" in globals() and supabase is not None:
-                                    supabase.table("survey_responses").update({
-                                        "avg_readiness": avg_readiness,
-                                        **readiness_en,
-                                        "avg_usability": avg_usability_val,
-                                    }).eq("response_id", resp_id).execute()
-                            except Exception:
-                                pass
+
+                            # تحديث مباشر لحقول الجاهزية وقابلية الاستخدام لضمان حفظها في Supabase
+                            db_ok, db_msg = _force_update_readiness_in_db(resp_id, {
+                                "avg_readiness": avg_readiness,
+                                **readiness_en,
+                                "avg_usability": avg_usability_val,
+                            })
 
                             try:
                                 current_surveys = load_survey_log_from_file()
@@ -6948,13 +7005,17 @@ with tab7:
                                 pd.DataFrame(current_surveys).to_csv(SURVEY_LOG_FILE, index=False, encoding="utf-8-sig")
                             except Exception:
                                 pass
+
                             S["submitted_id"] = resp_id
-                            st.session_state.pop("cached_surveys_df", None)
+                            st.session_state["cached_surveys_df"] = load_survey_log_from_cloud()
                             st.session_state.scroll_survey_top = True
                             if "sdraft" in st.query_params:
                                 del st.query_params["sdraft"]
                             sync_survey_browser_backup()
-                            st.success("✅ تم حفظ الاستجابة بنجاح في السحابة (متضمنة مؤشرات الجاهزية والمحاور كافة)!")
+                            if not db_ok and not is_external_org:
+                                st.warning(f"⚠️ تم حفظ الاستبيان الأساسي، لكن تعذّر تحديث أعمدة الجاهزية مباشرة ({db_msg}) — يرجى إرسال دالة `save_survey_to_cloud` من `app.py` لربطها نهائياً.")
+                            else:
+                                st.success("✅ تم حفظ الاستجابة بنجاح في السحابة متضمنة مؤشرات الجاهزية والمحاور كافة!")
                             st.rerun()
                         except Exception as e:
                             st.error(f"❌ حدث خطأ أثناء حفظ الاستجابة في السحابة: {e}")
@@ -7029,7 +7090,6 @@ with tab7:
             if sr_col and df_surveys[sr_col].notna().any():
                 m4.metric("متوسط محور SR (من 5)", f"{df_surveys[sr_col].mean():.2f}")
 
-            # توحيد وتنظيف الأعمدة المكررة (مثل stmt_32..35 مع العبارة_32..35) وتعريب رؤوس الجدول عند التصدير
             df_export = df_surveys.copy()
             for n_idx in range(1, 36):
                 en_c, ar_c = f"stmt_{n_idx}", f"العبارة_{n_idx}"
