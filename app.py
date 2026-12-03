@@ -3404,10 +3404,39 @@ with tab2:
         )
 
         live_preview_score = round((sip_val * 0.40) + (ig_val * 0.30) + (sr_val * 0.30), 2)
+        if live_preview_score >= 80:
+            live_level_label = "جاهزية متقدمة 🟢"
+            live_level_color = "#10B981"
+            live_level_bg = "#ECFDF5"
+        elif live_preview_score >= 50:
+            live_level_label = "جاهزية متوسطة 🟡"
+            live_level_color = "#D97706"
+            live_level_bg = "#FFFBEB"
+        else:
+            live_level_label = "فجوة حرجة 🔴"
+            live_level_color = "#EF4444"
+            live_level_bg = "#FEF2F2"
+
         st.markdown(flat_html(f"""
-        <div style="background: #F8FAFC; border: 1px dashed {CBE_GOLD}; border-radius: 10px; padding: 10px 14px; margin: 10px 0 14px 0; text-align: center;">
-            <span style="font-size: 12px; color: #64748B; font-weight: 700;">المعاينة الفورية للمؤشر المركب (SSGI): </span>
-            <span style="font-size: 16px; color: {CBE_NAVY}; font-weight: 900;">{live_preview_score}%</span>
+        <div style="background: #F8FAFC; border: 1.5px solid {CBE_GOLD}; border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px 0; box-shadow: 0 2px 8px rgba(0,43,73,0.04);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 11.5px; color: {CBE_NAVY}; font-weight: 800;">مقياس الجاهزية اللحظي (SSGI)</span>
+                <span style="background: {live_level_bg}; color: {live_level_color}; border: 1px solid {live_level_color}; padding: 2px 8px; border-radius: 12px; font-size: 10.5px; font-weight: 800;">
+                    {live_level_label}
+                </span>
+            </div>
+            <div style="text-align: center; margin: 4px 0 8px 0;">
+                <span style="font-size: 22px; color: {CBE_NAVY}; font-weight: 900;">{live_preview_score}%</span>
+            </div>
+            <div dir="ltr" style="position: relative; width: 100%; height: 12px; border-radius: 8px; background: linear-gradient(90deg, #EF4444 0%, #EF4444 50%, #F59E0B 50%, #F59E0B 80%, #10B981 80%, #10B981 100%); box-shadow: inset 0 1px 3px rgba(0,0,0,0.18);">
+                <div style="position: absolute; left: calc({live_preview_score}% - 8px); top: -3px; width: 16px; height: 18px; background: {CBE_NAVY}; border: 2.5px solid {CBE_GOLD}; border-radius: 50%; box-shadow: 0 2px 5px rgba(0,0,0,0.35); transition: left 0.25s ease;"></div>
+            </div>
+            <div dir="ltr" style="display: flex; justify-content: space-between; font-size: 9.5px; color: #64748B; font-weight: 700; margin-top: 6px;">
+                <span>0%</span>
+                <span style="margin-left: 28%;">50%</span>
+                <span style="margin-right: 4%;">80%</span>
+                <span>100%</span>
+            </div>
         </div>
         """), unsafe_allow_html=True)
 
@@ -3599,6 +3628,47 @@ with tab2:
             </div>
             """
             st.markdown(flat_html(metric_container_html), unsafe_allow_html=True)
+
+            # مؤشر القياس المتدرج (Gauge Bar) الخاص بمستوى جاهزية البنك المُشخَّص
+            fig_gauge = go.Figure(go.Indicator(
+                mode="gauge+number+delta",
+                value=d_final,
+                number={"suffix": "%", "font": {"size": 30, "color": CBE_NAVY, "family": "Cairo"}},
+                delta={
+                    "reference": 80,
+                    "increasing": {"color": "#10B981"},
+                    "decreasing": {"color": "#EF4444"},
+                    "suffix": "% عن حد الريادة"
+                },
+                title={
+                    "text": f"<b>مؤشر الجاهزية الذكية المستدامة (SSGI) - {d_bank}</b><br><span style='font-size:12px; color:#64748B;'>المستوى التشخيصي: {badge_status}</span>",
+                    "font": {"size": 14, "color": CBE_NAVY, "family": "Cairo"}
+                },
+                gauge={
+                    "axis": {"range": [0, 100], "tickwidth": 1.5, "tickcolor": CBE_NAVY, "tickvals": [0, 25, 50, 75, 80, 100]},
+                    "bar": {"color": CBE_NAVY, "thickness": 0.28},
+                    "bgcolor": "#FFFFFF",
+                    "borderwidth": 1.5,
+                    "bordercolor": CBE_GOLD,
+                    "steps": [
+                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.24)"},
+                        {"range": [50, 80], "color": "rgba(197, 160, 89, 0.32)"},
+                        {"range": [80, 100], "color": "rgba(16, 185, 129, 0.26)"}
+                    ],
+                    "threshold": {
+                        "line": {"color": CBE_GOLD, "width": 4},
+                        "thickness": 0.85,
+                        "value": 80
+                    }
+                }
+            ))
+            fig_gauge.update_layout(
+                font=dict(family="Cairo", size=11),
+                paper_bgcolor="rgba(248, 250, 252, 0.9)",
+                margin=dict(l=25, r=25, t=55, b=18),
+                height=250
+            )
+            st.plotly_chart(fig_gauge, use_container_width=True, config={"displayModeBar": False})
 
             st.markdown(flat_html(f"""
             <div dir="rtl" style="text-align: right; background: #FFFFFF; padding: clamp(14px, 3vw, 22px); border-radius: 12px; border: 1.5px solid {CBE_GOLD}; line-height: 1.8; box-shadow: 0 4px 15px rgba(0,0,0,0.04); margin-top: 10px;">
@@ -3874,7 +3944,6 @@ with tab2:
         st.info("📂 لا توجد بنوك مسجلة حتى الآن. قم بإجراء التشخيص في الأعلى لتسجيل وترتيب البنوك المصرفية.")
 
     st.markdown("---")
-
     # --------------------------------------------------------------------------
     # الجدول الثاني: استعراض المصفوفة الهرمية التفاعلية المحدثة بالكامل (مُدمج بها الأوزان)
     # --------------------------------------------------------------------------
