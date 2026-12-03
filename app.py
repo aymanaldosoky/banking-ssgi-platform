@@ -3629,46 +3629,86 @@ with tab2:
             """
             st.markdown(flat_html(metric_container_html), unsafe_allow_html=True)
 
-            # مؤشر القياس المتدرج (Gauge Bar) الخاص بمستوى جاهزية البنك المُشخَّص
+            # مؤشر تشخيصي متكامل (Diagnostic Gauge Chart) مضبوط الاتجاه والألوان لـ RTL
+            diff_from_80 = round(d_final - 80.0, 2)
+            diff_badge_text = (
+                f"▲ أعلى من عتبة الريادة بـ (+{diff_from_80}%)"
+                if diff_from_80 >= 0
+                else f"▼ الفارق عن عتبة الريادة ({diff_from_80}%)"
+            )
+            diff_badge_color = "#059669" if diff_from_80 >= 0 else "#D97706"
+
+            st.markdown(flat_html(f"""
+            <div dir="rtl" style="background: #FFFFFF; border: 1.5px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; border-bottom: none; padding: 12px 16px 4px 16px; margin-top: 4px; box-shadow: 0 4px 12px rgba(0,43,73,0.04);">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+                    <div>
+                        <span style="font-size: 14.5px; font-weight: 800; color: {CBE_NAVY}; display: block;">
+                            🧭 المؤشر التشخيصي المتكامل للجاهزية (SSGI) — <span style="color: {CBE_GOLD};">{d_bank}</span>
+                        </span>
+                        <span style="font-size: 12px; color: #64748B; font-weight: 600;">
+                            التصنيف العام: <b style="color: {status_border_color};">{badge_status}</b>
+                        </span>
+                    </div>
+                    <span style="background: #F8FAFC; color: {diff_badge_color}; border: 1px solid #E2E8F0; border-radius: 20px; padding: 4px 12px; font-size: 11.5px; font-weight: 800;">
+                        {diff_badge_text}
+                    </span>
+                </div>
+            </div>
+            """), unsafe_allow_html=True)
+
             fig_gauge = go.Figure(go.Indicator(
-                mode="gauge+number+delta",
+                mode="gauge+number",
                 value=d_final,
-                number={"suffix": "%", "font": {"size": 30, "color": CBE_NAVY, "family": "Cairo"}},
-                delta={
-                    "reference": 80,
-                    "increasing": {"color": "#10B981"},
-                    "decreasing": {"color": "#EF4444"},
-                    "suffix": "% عن حد الريادة"
+                number={
+                    "suffix": "%",
+                    "valueformat": ".2f",
+                    "font": {"size": 36, "color": CBE_NAVY, "family": "Cairo"}
                 },
-                title={
-                    "text": f"<b>مؤشر الجاهزية الذكية المستدامة (SSGI) - {d_bank}</b><br><span style='font-size:12px; color:#64748B;'>المستوى التشخيصي: {badge_status}</span>",
-                    "font": {"size": 14, "color": CBE_NAVY, "family": "Cairo"}
-                },
+                domain={"x": [0.06, 0.94], "y": [0.05, 0.92]},
                 gauge={
-                    "axis": {"range": [0, 100], "tickwidth": 1.5, "tickcolor": CBE_NAVY, "tickvals": [0, 25, 50, 75, 80, 100]},
-                    "bar": {"color": CBE_NAVY, "thickness": 0.28},
-                    "bgcolor": "#FFFFFF",
-                    "borderwidth": 1.5,
+                    "shape": "angular",
+                    "axis": {
+                        "range": [0, 100],
+                        "tickmode": "array",
+                        "tickvals": [0, 25, 50, 75, 80, 100],
+                        "ticktext": ["0%", "25%", "50%", "75%", "80%", "100%"],
+                        "tickwidth": 2,
+                        "tickcolor": CBE_NAVY,
+                        "ticklen": 8,
+                        "tickfont": {"size": 11, "color": CBE_NAVY, "family": "Cairo"}
+                    },
+                    "bar": {"color": CBE_NAVY, "thickness": 0.30, "line": {"color": CBE_GOLD, "width": 1.5}},
+                    "bgcolor": "#F8FAFC",
+                    "borderwidth": 2,
                     "bordercolor": CBE_GOLD,
                     "steps": [
-                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.24)"},
-                        {"range": [50, 80], "color": "rgba(197, 160, 89, 0.32)"},
-                        {"range": [80, 100], "color": "rgba(16, 185, 129, 0.26)"}
+                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.25)"},
+                        {"range": [50, 80], "color": "rgba(197, 160, 89, 0.35)"},
+                        {"range": [80, 100], "color": "rgba(16, 185, 129, 0.28)"}
                     ],
                     "threshold": {
-                        "line": {"color": CBE_GOLD, "width": 4},
-                        "thickness": 0.85,
+                        "line": {"color": "#B45309", "width": 4},
+                        "thickness": 0.88,
                         "value": 80
                     }
                 }
             ))
             fig_gauge.update_layout(
-                font=dict(family="Cairo", size=11),
-                paper_bgcolor="rgba(248, 250, 252, 0.9)",
-                margin=dict(l=25, r=25, t=55, b=18),
-                height=250
+                font=dict(family="Cairo", size=12),
+                paper_bgcolor="#FFFFFF",
+                plot_bgcolor="#FFFFFF",
+                margin=dict(l=20, r=20, t=12, b=10),
+                height=240
             )
             st.plotly_chart(fig_gauge, use_container_width=True, config={"displayModeBar": False})
+
+            st.markdown(flat_html(f"""
+            <div dir="rtl" style="background: #F8FAFC; border: 1.5px solid {CBE_GOLD}; border-top: 1px dashed #CBD5E1; border-radius: 0 0 14px 14px; padding: 8px 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: {CBE_NAVY};">
+                <span>🔴 <b>0% – 49.9%:</b> فجوة هيكلية حرجة</span>
+                <span>🟡 <b>50% – 79.9%:</b> جاهزية متوسطة</span>
+                <span>🟢 <b>80% – 100%:</b> جاهزية متقدمة (عتبة الريادة)</span>
+            </div>
+            """), unsafe_allow_html=True)
 
             st.markdown(flat_html(f"""
             <div dir="rtl" style="text-align: right; background: #FFFFFF; padding: clamp(14px, 3vw, 22px); border-radius: 12px; border: 1.5px solid {CBE_GOLD}; line-height: 1.8; box-shadow: 0 4px 15px rgba(0,0,0,0.04); margin-top: 10px;">
@@ -4718,7 +4758,6 @@ with tab2:
             margin=dict(l=15, r=15, t=45, b=60)
         )
         st.plotly_chart(fig_pie_bank, use_container_width=True, config={"displayModeBar": False})
-
 # ==============================================================================
 # التبويب الثالث: محاكي السياسات (Policy Simulator) - مطور ومحدث بالكامل
 # ==============================================================================
