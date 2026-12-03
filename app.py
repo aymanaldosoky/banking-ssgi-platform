@@ -3682,7 +3682,7 @@ with tab2:
                     "borderwidth": 2,
                     "bordercolor": CBE_GOLD,
                     "steps": [
-                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.25)"},
+                        {"range": [0, 50], "color": "#d2062d"},
                         {"range": [50, 80], "color": "rgba(197, 160, 89, 0.35)"},
                         {"range": [80, 100], "color": "rgba(16, 185, 129, 0.28)"}
                     ],
