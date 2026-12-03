@@ -3656,8 +3656,8 @@ with tab2:
             </div>
             """), unsafe_allow_html=True)
 
-            fig_ = go.Figure(go.Indicator(
-                mode="+number",
+            fig_gauge = go.Figure(go.Indicator(
+                mode="gauge+number",
                 value=d_final,
                 number={
                     "suffix": "%",
@@ -3682,9 +3682,9 @@ with tab2:
                     "borderwidth": 2,
                     "bordercolor": CBE_GOLD,
                     "steps": [
-                        {"range": [0, 50], "color": "#d2062d"},
-                        {"range": [50, 80], "color": "#efc508"},
-                        {"range": [80, 100], "color": "#21d843"}
+                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.25)"},
+                        {"range": [50, 80], "color": "rgba(197, 160, 89, 0.35)"},
+                        {"range": [80, 100], "color": "rgba(16, 185, 129, 0.28)"}
                     ],
                     "threshold": {
                         "line": {"color": "#B45309", "width": 4},
@@ -3693,14 +3693,14 @@ with tab2:
                     }
                 }
             ))
-            fig_.update_layout(
+            fig_gauge.update_layout(
                 font=dict(family="Cairo", size=12),
                 paper_bgcolor="#FFFFFF",
                 plot_bgcolor="#FFFFFF",
                 margin=dict(l=20, r=20, t=12, b=10),
                 height=240
             )
-            st.plotly_chart(fig_, use_container_width=True, config={"displayModeBar": False})
+            st.plotly_chart(fig_gauge, use_container_width=True, config={"displayModeBar": False})
 
             st.markdown(flat_html(f"""
             <div dir="rtl" style="background: #F8FAFC; border: 1.5px solid {CBE_GOLD}; border-top: 1px dashed #CBD5E1; border-radius: 0 0 14px 14px; padding: 8px 14px; margin-bottom: 14px; display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; color: {CBE_NAVY};">
