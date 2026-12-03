@@ -3665,7 +3665,7 @@ with tab2:
                     "font": {"size": 36, "color": CBE_NAVY, "family": "Cairo"}
                 },
                 domain={"x": [0.06, 0.94], "y": [0.05, 0.92]},
-                    ={
+                gauge={
                     "shape": "angular",
                     "axis": {
                         "range": [0, 100],
