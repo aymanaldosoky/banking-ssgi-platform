@@ -3682,9 +3682,9 @@ with tab2:
                     "borderwidth": 2,
                     "bordercolor": CBE_GOLD,
                     "steps": [
-                        {"range": [0, 50], "color": "rgba(239, 68, 68, 0.25)"},
-                        {"range": [50, 80], "color": "rgba(197, 160, 89, 0.35)"},
-                        {"range": [80, 100], "color": "#21d843"}
+                        {"range": [0, 50], "color": "#EF4444"},
+                        {"range": [50, 80], "color": "#D97706"},
+                        {"range": [80, 100], "color": "#10b981"}
                     ],
                     "threshold": {
                         "line": {"color": "#B45309", "width": 4},
