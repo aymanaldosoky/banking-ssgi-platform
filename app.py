@@ -2819,7 +2819,7 @@ with tab_home:
                     تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
                 </p>
             </div>
-            <div style="background: #F8FAFC; border-radius: 10px; padding: 16px 20px; border: 1px solid #E2E8F0; border-right: 4px solid {CBE_GOLD}; font-size: 16px; line-height: 1.85; color: {CBE_NAVY};">
+            <div style="background: #F8FAFC; border-radius: 15px; padding: 16px 20px; border: 1px solid #E2E8F0; border-right: 4px solid {CBE_GOLD}; font-size: 16px; line-height: 1.85; color: {CBE_NAVY};">
                 <b>🎯 القيمة المضافة للمنصة:</b> تحويل تقارير الاستدامة والحوكمة من وثائق إفصاح سردية ساكنة إلى <b>منظومة تعتمد على الذكاء الاصطناعي بمعلومات ذكية موثوقة غير مضللة</b> ومؤشرات قياس كمية ومحاكي سياسات استشرافي يدعم متخذي القرار والباحثين.
             </div>
         </div>
