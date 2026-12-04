@@ -1065,6 +1065,28 @@ TABS_GUARD_JS = """
     btn.querySelectorAll('*').forEach(function (n) { setColor(n, c); });
   }
 
+  function pauseVideosOutsideActiveTab() {
+    try {
+      var tabs = document.querySelectorAll(SEL);
+      var activeIdx = 0;
+      tabs.forEach(function (t, i) {
+        if (t.getAttribute('aria-selected') === 'true') {
+          activeIdx = i;
+        }
+      });
+
+      document.querySelectorAll('video').forEach(function (vid) {
+        var panel = vid.closest('[role="tabpanel"]');
+        var isHiddenPanel = panel && (panel.hidden || panel.getAttribute('aria-hidden') === 'true' || panel.offsetParent === null);
+        if (activeIdx !== 0 || isHiddenPanel || vid.offsetParent === null) {
+          if (!vid.paused) {
+            vid.pause();
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
   function saveActiveTab(idx) {
     try {
       W.sessionStorage.setItem(TAB_STORE_KEY, String(idx));
@@ -1096,6 +1118,9 @@ TABS_GUARD_JS = """
       if (tabs[idx].getAttribute('aria-selected') !== 'true') {
         tabs[idx].click();
       }
+      if (idx !== 0) {
+        pauseVideosOutsideActiveTab();
+      }
       setTimeout(run, 20);
       if (W.innerWidth <= 768) {
         try { tabs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -1119,6 +1144,7 @@ TABS_GUARD_JS = """
       saveActiveTab(savedIdx);
       setTimeout(run, 25);
     }
+    pauseVideosOutsideActiveTab();
   }
 
   function run() {
@@ -1135,6 +1161,9 @@ TABS_GUARD_JS = """
         b.addEventListener('pointerup',    function () { paint(b, false); });
         b.addEventListener('click', function () {
           saveActiveTab(idx);
+          if (idx !== 0) {
+            pauseVideosOutsideActiveTab();
+          }
           setTimeout(run, 0);
           if (W.innerWidth <= 768) {
             try { b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -1142,6 +1171,8 @@ TABS_GUARD_JS = """
         });
       }
     });
+
+    pauseVideosOutsideActiveTab();
 
     document.querySelectorAll('[data-tab-target]').forEach(function (card) {
       if (!card.__ssgiNav) {
@@ -1177,6 +1208,15 @@ TABS_GUARD_JS = """
   setTimeout(function () { enforceSavedTab(); run(); }, 100);
   setTimeout(function () { enforceSavedTab(); run(); }, 300);
   setTimeout(function () { enforceSavedTab(); run(); }, 650);
+
+  if (!W.__raseenVidVisBound) {
+    W.__raseenVidVisBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        document.querySelectorAll('video').forEach(function (v) { if (!v.paused) v.pause(); });
+      }
+    });
+  }
 
   W.__ssgiTabsObserver = new MutationObserver(schedule);
   W.__ssgiTabsObserver.observe(document.body, {
@@ -1597,6 +1637,36 @@ div[role="option"] {{
     padding: clamp(18px, 3vw, 26px);
     margin-bottom: 22px;
     box-shadow: 0 4px 18px rgba(0, 43, 73, 0.06);
+}}
+
+/* تساوي أبعاد بطاقة الترحيب النصية مع صندوق الفيديو التعريفي المجاور على الشاشات العريضة */
+@media (min-width: 769px) {{
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) {{
+        align-items: stretch !important;
+    }}
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] {{
+        display: flex !important;
+        flex-direction: column !important;
+    }}
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"],
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div.element-container:last-child,
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:last-child,
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] div[data-testid="stMarkdown"],
+    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] div[data-testid="stMarkdown"] > div {{
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        height: 100% !important;
+    }}
+    .home-hero-synced {{
+        flex: 1 1 auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+        height: 100% !important;
+        margin-bottom: 0 !important;
+        box-sizing: border-box !important;
+    }}
 }}
 
 .model-pillar-card {{
@@ -2744,17 +2814,19 @@ inject_tabs_css()
 # التبويب التمهيدي: الرئيسية والإطار المنهجي
 # ==============================================================================
 with tab_home:
-    col_hero_text, col_hero_vid = st.columns([1.35, 1])
+    col_hero_text, col_hero_vid = st.columns([1.15, 1])
 
     with col_hero_text:
         st.markdown(f"""
-        <div class="home-hero-card" style="height: 100%; margin-bottom: 0;" dir="rtl">
-            <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
-                🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
-            </h2>
-            <p style="color: #1E293B; font-size: 16px; line-height: 1.9; margin-bottom: 12px;">
-                تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
-            </p>
+        <div class="home-hero-card home-hero-synced" dir="rtl">
+            <div>
+                <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
+                    🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
+                </h2>
+                <p style="color: #1E293B; font-size: 16px; line-height: 1.9; margin-bottom: 12px;">
+                    تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
+                </p>
+            </div>
             <div style="background: #F8FAFC; border-radius: 10px; padding: 14px 18px; border: 1px solid #E2E8F0; font-size: 15px; line-height: 1.75; color: {CBE_NAVY};">
                 <b>🎯 القيمة المضافة للمنصة:</b> تحويل تقارير الاستدامة والحوكمة من وثائق إفصاح سردية ساكنة إلى <b>منظومة تعتمد على الذكاء الاصطناعي بمعلومات ذكية موثوقة غير مضللة</b> ومؤشرات قياس كمية ومحاكي سياسات استشرافي يدعم متخذي القرار والباحثين.
             </div>
