@@ -2744,6 +2744,15 @@ inject_tabs_css()
 # التبويب التمهيدي: الرئيسية والإطار المنهجي
 # ==============================================================================
 with tab_home:
+    col_vid_space1, col_vid_main, col_vid_space2 = st.columns([0.5, 5, 0.5])
+    with col_vid_main:
+        st.markdown(f"""
+        <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 10px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16px;" dir="rtl">
+            🎬 العرض التعريفي للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
+        </div>
+        """, unsafe_allow_html=True)
+        st.video("raseen_intro.mp4", autoplay=True, muted=True)
+
     st.markdown(f"""
     <div class="home-hero-card" dir="rtl">
         <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
