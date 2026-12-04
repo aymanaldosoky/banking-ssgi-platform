@@ -2828,7 +2828,7 @@ with tab_home:
     with col_hero_vid:
         st.markdown(f"""
         <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 11px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16.5px;" dir="rtl">
-            🎬 العرض التعريفي للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
+             للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
         </div>
         """, unsafe_allow_html=True)
         st.video("raseen_intro.mp4", autoplay=True, muted=True)
@@ -2849,7 +2849,7 @@ with tab_home:
     with col_m1:
         st.markdown(f"""
         <div class="model-pillar-card" dir="rtl">
-            <div style="font-size: 13.5px; font-weight: 700; color: #475569; margin-bottom: 5px;">1️⃣ المتغير المستقل (Independent Variable)</div>
+            <div style="font-size: 13.5px; font-weight: 700; color: #475569; margin-bottom: 5px;">1️ المتغير المستقل (Independent Variable)</div>
             <h4 style="color: {CBE_NAVY}; font-weight: 800; font-size: 18px; margin-bottom: 10px;">💻 منصات المعلومات الذكية<br><span style="font-size: 14px; font-weight: 600; color: #475569;">(Smart Information Platforms)</span></h4>
             <p style="font-size: 14.5px; color: #334155; line-height: 1.7; margin-bottom: 14px;">
                 البنية التحتية الرقمية والأنظمة الذكية المسؤولة عن جمع البيانات ومعالجتها وضمان موثوقيتها وأمنها.
@@ -2867,7 +2867,7 @@ with tab_home:
     with col_m2:
         st.markdown(f"""
         <div class="model-pillar-card mediator" dir="rtl">
-            <div style="font-size: 13.5px; font-weight: 700; color: #B45309; margin-bottom: 5px;">2️⃣ المتغير الوسيط (Mediating Variable)</div>
+            <div style="font-size: 13.5px; font-weight: 700; color: #B45309; margin-bottom: 5px;">2️ المتغير الوسيط (Mediating Variable)</div>
             <h4 style="color: #92400E; font-weight: 800; font-size: 18px; margin-bottom: 10px;">🌿 تقارير الاستدامة<br><span style="font-size: 14px; font-weight: 600; color: #78350F;">(Sustainability Reporting)</span></h4>
             <p style="font-size: 14.5px; color: #334155; line-height: 1.7; margin-bottom: 14px;">
                 آلية الإفصاح المؤسسي والبيئي والاجتماعي التي تنقل أثر البنية الذكية لتعزيز ممارسات الحوكمة الرشيدة.
@@ -2886,7 +2886,7 @@ with tab_home:
     with col_m3:
         st.markdown(f"""
         <div class="model-pillar-card dependent" dir="rtl">
-            <div style="font-size: 13.5px; font-weight: 700; color: #0F766E; margin-bottom: 5px;">3️⃣ المتغير التابع (Dependent Variable)</div>
+            <div style="font-size: 13.5px; font-weight: 700; color: #0F766E; margin-bottom: 5px;">3️ المتغير التابع (Dependent Variable)</div>
             <h4 style="color: #115E59; font-weight: 800; font-size: 18px; margin-bottom: 10px;">⚖️ الحوكمة المؤسسية<br><span style="font-size: 14px; font-weight: 600; color: #134E4A;">(Institutional Governance)</span></h4>
             <p style="font-size: 14.5px; color: #334155; line-height: 1.7; margin-bottom: 14px;">
                 منظومة الضبط والرقابة والشفافية والمساءلة التي تضمن استدامة الأداء المصرفي وحماية حقوق أصحاب المصلحة.
