@@ -2812,7 +2812,7 @@ with tab_home:
         st.markdown(f"""
         <div class="home-hero-card" dir="rtl">
             <div>
-                <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(20px, 2.2vw, 25px); line-height: 1.55; margin-top: 0; margin-bottom: 14px;">
+                <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(20px, 2.2vw, 30px); line-height: 1.55; margin-top: 0; margin-bottom: 14px;">
                     🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
                 </h2>
                 <p style="color: #1E293B; font-size: 16.5px; line-height: 1.95; margin-bottom: 16px;">
