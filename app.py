@@ -129,7 +129,7 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v22"   # إصدار محدث لإبطال الكاش فوراً
+UI_CSS_VERSION = "tabs-v23"   # إصدار محدث لإبطال الكاش فوراً
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
 
@@ -1065,29 +1065,32 @@ TABS_GUARD_JS = """
     btn.querySelectorAll('*').forEach(function (n) { setColor(n, c); });
   }
 
-  function pauseVideosOutsideActiveTab() {
-    try {
-      var tabs = document.querySelectorAll(SEL);
-      var activeIdx = 0;
-      tabs.forEach(function (t, i) {
-        if (t.getAttribute('aria-selected') === 'true') {
-          activeIdx = i;
-        }
-      });
-
+  function pauseIntroVideoIfLeavingHome(activeIdx) {
+    if (typeof activeIdx === 'number' && activeIdx !== 0) {
       document.querySelectorAll('video').forEach(function (vid) {
-        var panel = vid.closest('[role="tabpanel"]');
-        var isHiddenPanel = panel && (panel.hidden || panel.getAttribute('aria-hidden') === 'true' || panel.offsetParent === null);
-        if (activeIdx !== 0 || isHiddenPanel || vid.offsetParent === null) {
+        try {
           if (!vid.paused) {
             vid.pause();
           }
-        }
+        } catch (e) {}
       });
-    } catch (e) {}
+    }
+  }
+
+  function syncVideoWithActiveTab() {
+    var tabs = document.querySelectorAll(SEL);
+    if (!tabs || !tabs.length) return;
+    var activeIdx = 0;
+    tabs.forEach(function (t, i) {
+      if (t.getAttribute('aria-selected') === 'true') {
+        activeIdx = i;
+      }
+    });
+    pauseIntroVideoIfLeavingHome(activeIdx);
   }
 
   function saveActiveTab(idx) {
+    pauseIntroVideoIfLeavingHome(idx);
     try {
       W.sessionStorage.setItem(TAB_STORE_KEY, String(idx));
       var u = new URL(W.location.href);
@@ -1118,9 +1121,6 @@ TABS_GUARD_JS = """
       if (tabs[idx].getAttribute('aria-selected') !== 'true') {
         tabs[idx].click();
       }
-      if (idx !== 0) {
-        pauseVideosOutsideActiveTab();
-      }
       setTimeout(run, 20);
       if (W.innerWidth <= 768) {
         try { tabs[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -1143,8 +1143,9 @@ TABS_GUARD_JS = """
       targetBtn.click();
       saveActiveTab(savedIdx);
       setTimeout(run, 25);
+    } else {
+      pauseIntroVideoIfLeavingHome(savedIdx);
     }
-    pauseVideosOutsideActiveTab();
   }
 
   function run() {
@@ -1161,9 +1162,6 @@ TABS_GUARD_JS = """
         b.addEventListener('pointerup',    function () { paint(b, false); });
         b.addEventListener('click', function () {
           saveActiveTab(idx);
-          if (idx !== 0) {
-            pauseVideosOutsideActiveTab();
-          }
           setTimeout(run, 0);
           if (W.innerWidth <= 768) {
             try { b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch (e) {}
@@ -1172,7 +1170,7 @@ TABS_GUARD_JS = """
       }
     });
 
-    pauseVideosOutsideActiveTab();
+    syncVideoWithActiveTab();
 
     document.querySelectorAll('[data-tab-target]').forEach(function (card) {
       if (!card.__ssgiNav) {
@@ -1208,15 +1206,6 @@ TABS_GUARD_JS = """
   setTimeout(function () { enforceSavedTab(); run(); }, 100);
   setTimeout(function () { enforceSavedTab(); run(); }, 300);
   setTimeout(function () { enforceSavedTab(); run(); }, 650);
-
-  if (!W.__raseenVidVisBound) {
-    W.__raseenVidVisBound = true;
-    document.addEventListener('visibilitychange', function () {
-      if (document.hidden) {
-        document.querySelectorAll('video').forEach(function (v) { if (!v.paused) v.pause(); });
-      }
-    });
-  }
 
   W.__ssgiTabsObserver = new MutationObserver(schedule);
   W.__ssgiTabsObserver.observe(document.body, {
@@ -1634,39 +1623,41 @@ div[role="option"] {{
     border: 1.5px solid {CBE_GOLD};
     border-right: 6px solid {CBE_NAVY};
     border-radius: 14px;
-    padding: clamp(18px, 3vw, 26px);
-    margin-bottom: 22px;
+    padding: clamp(20px, 2.8vw, 28px);
     box-shadow: 0 4px 18px rgba(0, 43, 73, 0.06);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }}
 
-/* تساوي أبعاد بطاقة الترحيب النصية مع صندوق الفيديو التعريفي المجاور على الشاشات العريضة */
-@media (min-width: 769px) {{
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) {{
-        align-items: stretch !important;
-    }}
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] {{
-        display: flex !important;
-        flex-direction: column !important;
-    }}
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"],
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div.element-container:last-child,
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:last-child,
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] div[data-testid="stMarkdown"],
-    div[data-testid="stHorizontalBlock"]:has(.home-hero-synced) > div[data-testid="stColumn"] div[data-testid="stMarkdown"] > div {{
-        flex: 1 1 auto !important;
-        display: flex !important;
-        flex-direction: column !important;
-        height: 100% !important;
-    }}
-    .home-hero-synced {{
-        flex: 1 1 auto !important;
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-        height: 100% !important;
-        margin-bottom: 0 !important;
-        box-sizing: border-box !important;
-    }}
+.home-hero-equal-row div[data-testid="stHorizontalBlock"] {{
+    align-items: stretch !important;
+}}
+
+.home-hero-equal-row div[data-testid="column"],
+.home-hero-equal-row div[data-testid="stColumn"] {{
+    display: flex !important;
+    flex-direction: column !important;
+}}
+
+.home-hero-equal-row div[data-testid="column"] > div,
+.home-hero-equal-row div[data-testid="stColumn"] > div {{
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+}}
+
+.home-hero-equal-row .home-hero-card {{
+    flex: 1 1 auto !important;
+    min-height: 100% !important;
+}}
+
+.home-hero-equal-row div[data-testid="stVideo"],
+.home-hero-equal-row video {{
+    border-radius: 0 0 14px 14px !important;
+    border: 2px solid {CBE_GOLD} !important;
+    border-top: none !important;
+    box-shadow: 0 4px 18px rgba(0, 43, 73, 0.08) !important;
 }}
 
 .model-pillar-card {{
@@ -2814,20 +2805,21 @@ inject_tabs_css()
 # التبويب التمهيدي: الرئيسية والإطار المنهجي
 # ==============================================================================
 with tab_home:
-    col_hero_text, col_hero_vid = st.columns([1.15, 1])
+    st.markdown('<div class="home-hero-equal-row">', unsafe_allow_html=True)
+    col_hero_text, col_hero_vid = st.columns([1, 1])
 
     with col_hero_text:
         st.markdown(f"""
-        <div class="home-hero-card home-hero-synced" dir="rtl">
+        <div class="home-hero-card" dir="rtl">
             <div>
-                <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
+                <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(20px, 2.2vw, 25px); line-height: 1.55; margin-top: 0; margin-bottom: 14px;">
                     🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
                 </h2>
-                <p style="color: #1E293B; font-size: 16px; line-height: 1.9; margin-bottom: 12px;">
+                <p style="color: #1E293B; font-size: 16.5px; line-height: 1.95; margin-bottom: 16px;">
                     تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
                 </p>
             </div>
-            <div style="background: #F8FAFC; border-radius: 10px; padding: 14px 18px; border: 1px solid #E2E8F0; font-size: 15px; line-height: 1.75; color: {CBE_NAVY};">
+            <div style="background: #F8FAFC; border-radius: 10px; padding: 16px 20px; border: 1px solid #E2E8F0; border-right: 4px solid {CBE_GOLD}; font-size: 16px; line-height: 1.85; color: {CBE_NAVY};">
                 <b>🎯 القيمة المضافة للمنصة:</b> تحويل تقارير الاستدامة والحوكمة من وثائق إفصاح سردية ساكنة إلى <b>منظومة تعتمد على الذكاء الاصطناعي بمعلومات ذكية موثوقة غير مضللة</b> ومؤشرات قياس كمية ومحاكي سياسات استشرافي يدعم متخذي القرار والباحثين.
             </div>
         </div>
@@ -2835,13 +2827,13 @@ with tab_home:
 
     with col_hero_vid:
         st.markdown(f"""
-        <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 10px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16px;" dir="rtl">
+        <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 11px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16.5px;" dir="rtl">
             🎬 العرض التعريفي للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
         </div>
         """, unsafe_allow_html=True)
         st.video("raseen_intro.mp4", autoplay=True, muted=True)
 
-    st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
+    st.markdown('</div><div style="height: 22px;"></div>', unsafe_allow_html=True)
 
     st.markdown(f"""
     <h3 style="color: {CBE_NAVY}; font-weight: 800; font-size: 20px; margin: 12px 0 4px 0;">
