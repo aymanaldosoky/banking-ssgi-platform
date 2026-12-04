@@ -2828,7 +2828,7 @@ with tab_home:
     with col_hero_vid:
         st.markdown(f"""
         <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 11px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16.5px;" dir="rtl">
-             للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
+             المنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
         </div>
         """, unsafe_allow_html=True)
         st.video("raseen_intro.mp4", autoplay=True, muted=True)
