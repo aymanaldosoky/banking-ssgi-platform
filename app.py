@@ -2806,7 +2806,7 @@ inject_tabs_css()
 # ==============================================================================
 with tab_home:
     st.markdown('<div class="home-hero-equal-row">', unsafe_allow_html=True)
-    col_hero_text, col_hero_vid = st.columns([1.3, 1])
+    col_hero_text, col_hero_vid = st.columns([1.5, 1])
 
     with col_hero_text:
         st.markdown(f"""
