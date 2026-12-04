@@ -2744,8 +2744,24 @@ inject_tabs_css()
 # التبويب التمهيدي: الرئيسية والإطار المنهجي
 # ==============================================================================
 with tab_home:
-    col_vid_space1, col_vid_main, col_vid_space2 = st.columns([0.5, 5, 0.5])
-    with col_vid_main:
+    col_hero_text, col_hero_vid = st.columns([1.35, 1])
+
+    with col_hero_text:
+        st.markdown(f"""
+        <div class="home-hero-card" style="height: 100%; margin-bottom: 0;" dir="rtl">
+            <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
+                🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
+            </h2>
+            <p style="color: #1E293B; font-size: 16px; line-height: 1.9; margin-bottom: 12px;">
+                تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
+            </p>
+            <div style="background: #F8FAFC; border-radius: 10px; padding: 14px 18px; border: 1px solid #E2E8F0; font-size: 15px; line-height: 1.75; color: {CBE_NAVY};">
+                <b>🎯 القيمة المضافة للمنصة:</b> تحويل تقارير الاستدامة والحوكمة من وثائق إفصاح سردية ساكنة إلى <b>منظومة تعتمد على الذكاء الاصطناعي بمعلومات ذكية موثوقة غير مضللة</b> ومؤشرات قياس كمية ومحاكي سياسات استشرافي يدعم متخذي القرار والباحثين.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with col_hero_vid:
         st.markdown(f"""
         <div style="background: {CBE_NAVY}; border: 2px solid {CBE_GOLD}; border-radius: 14px 14px 0 0; padding: 10px 18px; text-align: center; color: {CBE_GOLD_BRIGHT}; font-weight: 800; font-size: 16px;" dir="rtl">
             🎬 العرض التعريفي للمنصة الوطنية الذكية لحوكمة القطاع المصرفي (رصين)
@@ -2753,19 +2769,7 @@ with tab_home:
         """, unsafe_allow_html=True)
         st.video("raseen_intro.mp4", autoplay=True, muted=True)
 
-    st.markdown(f"""
-    <div class="home-hero-card" dir="rtl">
-        <h2 style="color: {CBE_NAVY}; font-weight: 800; font-size: clamp(19px, 4vw, 24px); margin-bottom: 12px;">
-            🏛️ مرحباً بكم في مقترح المنصة الوطنية الذكية لتعزيز حوكمة القطاع المصرفي المصري (رصين)
-        </h2>
-        <p style="color: #1E293B; font-size: 16px; line-height: 1.9; margin-bottom: 12px;">
-            تمثل هذه المنصة التطبيق العملي ضمن أطروحة دكتوراه الفلسفة في العلوم البيئية (جامعة عين شمس)، وتهدف إلى سد الفجوة بين <b>التحول الرقمي الذكي</b> و<b>الامتثال لمعايير الاستدامة البيئية والحوكمة المؤسسية (ESG)</b> في البنوك العاملة بالقطاع المصرفي المصري، بما يتسق مع توجهات البنك المركزي المصري ورؤية مصر 2030 وأفضل الممارسات الدولية ومقررات لجنة بازل.
-        </p>
-        <div style="background: #F8FAFC; border-radius: 10px; padding: 14px 18px; border: 1px solid #E2E8F0; font-size: 15px; line-height: 1.75; color: {CBE_NAVY};">
-            <b>🎯 القيمة المضافة للمنصة:</b> تحويل تقارير الاستدامة والحوكمة من وثائق إفصاح سردية ساكنة إلى <b>منظومة تعتمد على الذكاء الاصطناعي بمعلومات ذكية موثوقة غير مضللة</b> ومؤشرات قياس كمية ومحاكي سياسات استشرافي يدعم متخذي القرار والباحثين.
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
 
     st.markdown(f"""
     <h3 style="color: {CBE_NAVY}; font-weight: 800; font-size: 20px; margin: 12px 0 4px 0;">
