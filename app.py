@@ -129,7 +129,7 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v24"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية
+UI_CSS_VERSION = "tabs-v25"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
@@ -1403,6 +1403,7 @@ def sync_survey_browser_backup():
 CUSTOM_CSS = f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
 html, body, * {{
     letter-spacing: 0px !important;
@@ -1473,9 +1474,31 @@ html, body, [class*="css"] {{
     padding-top: 0 !important;
 }}
 
+/* حماية خط أيقونات Material Symbols الخاصة بـ Streamlit (مثل زر إظهار/إخفاء كلمة المرور) */
+.stApp [data-testid="stIconMaterial"],
+.stApp [data-testid="stIconMaterial"] *,
+.stApp .material-icons,
+.stApp .material-symbols-rounded,
+.stApp .material-symbols-outlined,
+.stApp [data-baseweb="input"] button span,
+.stApp [data-baseweb="input"] [role="button"] span {{
+    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+    font-feature-settings: 'liga' 1 !important;
+    -webkit-font-feature-settings: 'liga' 1 !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    direction: ltr !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+}}
+
 .stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp h1, .stApp h2, .stApp h3,
 .stApp h4, .stApp h5, .stApp h6, .stApp input, .stApp textarea, .stApp select,
-.stApp button, .stApp a, .stApp div[data-baseweb], .stApp span {{
+.stApp button:not([aria-label*="password"]):not([aria-label*="Password"]),
+.stApp a, .stApp div[data-baseweb],
+.stApp span:not([data-testid="stIconMaterial"]):not(.material-icons):not(.material-symbols-rounded):not(.material-symbols-outlined) {{
     font-family: {APP_FONT} !important;
     letter-spacing: 0px !important;
 }}
