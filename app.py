@@ -129,9 +129,9 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v23"   # إصدار محدث لإبطال الكاش فوراً
+UI_CSS_VERSION = "tabs-v24"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية
 
-APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Arial', sans-serif"
+APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
 # ------------------------------------------------------------------------------
 # تنسيق الشريط العلوي (التبويبات): متجاوب 100% بين اللابتوب والموبايل
@@ -232,7 +232,8 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 14.5px !important;
         line-height: 1.4 !important;
-        letter-spacing: 0.15px !important;
+        letter-spacing: 0px !important;
+        word-spacing: normal !important;
         text-align: center !important;
         white-space: normal !important;
         outline: none !important;
@@ -245,6 +246,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
     html body [role="tablist"] [role="tab"] * {{
         white-space: normal !important;
         font-weight: 800 !important;
+        letter-spacing: 0px !important;
     }}
 }}
 
@@ -303,6 +305,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 15.5px !important;
         line-height: 1.45 !important;
+        letter-spacing: 0px !important;
         text-align: center !important;
         white-space: nowrap !important;
         outline: none !important;
@@ -314,6 +317,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         white-space: nowrap !important;
         display: inline !important;
         font-weight: 800 !important;
+        letter-spacing: 0px !important;
     }}
 
     div[data-testid="stTabs"] button[aria-label*="scroll"],
@@ -328,6 +332,7 @@ html body [role="tablist"] [role="tab"] * {{
     font-size: inherit !important;
     font-weight: inherit !important;
     line-height: inherit !important;
+    letter-spacing: 0px !important;
     text-align: center !important;
     margin: 0 !important;
 }}
@@ -1397,8 +1402,13 @@ def sync_survey_browser_backup():
 
 CUSTOM_CSS = f"""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap');
+
 html, body, * {{
-    font-feature-settings: "liga" 1, "calt" 1 !important;
+    letter-spacing: 0px !important;
+    word-spacing: normal !important;
+    font-variant-ligatures: contextual common-ligatures !important;
+    font-feature-settings: "liga" 1, "calt" 1, "rlig" 1 !important;
     text-rendering: optimizeLegibility !important;
     -webkit-font-smoothing: antialiased !important;
 }}
@@ -1454,6 +1464,7 @@ iframe[title="streamlit_components_v1.html"] {{
 html, body, [class*="css"] {{
     font-family: {APP_FONT} !important;
     font-size: 16px !important;
+    letter-spacing: 0px !important;
     direction: rtl !important;
     text-align: right !important;
     background-color: {CBE_BG} !important;
@@ -1464,8 +1475,9 @@ html, body, [class*="css"] {{
 
 .stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp h1, .stApp h2, .stApp h3,
 .stApp h4, .stApp h5, .stApp h6, .stApp input, .stApp textarea, .stApp select,
-.stApp button, .stApp a, .stApp div[data-baseweb] {{
+.stApp button, .stApp a, .stApp div[data-baseweb], .stApp span {{
     font-family: {APP_FONT} !important;
+    letter-spacing: 0px !important;
 }}
 
 .stApp p, .stApp li, .stApp label {{
@@ -2132,7 +2144,8 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
-    letter-spacing: 0.2px !important;
+    letter-spacing: 0px !important;
+    word-spacing: normal !important;
     line-height: 1.45 !important;
     background-color: {CBE_NAVY} !important;
     color: #FFFFFF !important;
@@ -2154,6 +2167,7 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] * {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
+    letter-spacing: 0px !important;
     line-height: 1.45 !important;
 }}
 
@@ -2297,6 +2311,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
         min-height: 50px !important;
         font-size: 16.5px !important;
         font-weight: 800 !important;
+        letter-spacing: 0px !important;
         padding: 10px 18px !important;
         white-space: normal !important;
         line-height: 1.45 !important;
@@ -2307,6 +2322,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     div[data-testid="stFormSubmitButton"] > button * {{
         font-size: 16.5px !important;
         font-weight: 800 !important;
+        letter-spacing: 0px !important;
     }}
 
     input, textarea, select {{
@@ -2647,8 +2663,8 @@ if not st.session_state.authenticated:
     with col2:
         st.markdown(f"""
         <div style="background: #FFFFFF; padding: clamp(18px, 4vw, 30px); border-radius: 16px; border: 2px solid {CBE_GOLD}; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: right; margin-top: 12px;" dir="rtl">
-            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
-            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px;">
+            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px; letter-spacing: 0px;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
+            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px; letter-spacing: 0px;">
                 إطار تطبيقي مقترح ضمن متطلبات نيل درجة دكتوراه الفلسفة في العلوم البيئية - جامعة عين شمس. يرجى تسجيل الدخول للمتابعة.
             </p>
         </div>
