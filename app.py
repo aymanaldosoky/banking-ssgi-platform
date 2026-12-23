@@ -79,7 +79,18 @@ st.set_page_config(
     initial_sidebar_state="auto"
 )
 
-# حقن خطوط Google مباشرة داخل <head> الصفحة الأم في اللحظة صفر لمنع تفكك الحروف العربية (FOUT)
+# تحميل خطوط Google و Material Symbols فوراً عبر <link> مباشر بعد set_page_config
+st.markdown(
+    """
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+    """,
+    unsafe_allow_html=True,
+)
+
+# ضبط اتجاه المستند RTL ولغته العربية وتأكيد وجود الخطوط داخل <head> الصفحة الأم
 components.html(
     """
     <script>
@@ -115,6 +126,14 @@ components.html(
             link.href = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap';
             head.prepend(link);
         }
+
+        if (!doc.getElementById('raseen-gf-material-icons')) {
+            var iconLink = doc.createElement('link');
+            iconLink.id = 'raseen-gf-material-icons';
+            iconLink.rel = 'stylesheet';
+            iconLink.href = 'https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200';
+            head.prepend(iconLink);
+        }
     })();
     </script>
     """,
@@ -129,9 +148,9 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v25"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
+UI_CSS_VERSION = "tabs-v26"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
 
-APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
+APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', system-ui, 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
 # ------------------------------------------------------------------------------
 # تنسيق الشريط العلوي (التبويبات): متجاوب 100% بين اللابتوب والموبايل
@@ -232,7 +251,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 14.5px !important;
         line-height: 1.4 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
         word-spacing: normal !important;
         text-align: center !important;
         white-space: normal !important;
@@ -246,7 +265,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
     html body [role="tablist"] [role="tab"] * {{
         white-space: normal !important;
         font-weight: 800 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
     }}
 }}
 
@@ -305,7 +324,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 15.5px !important;
         line-height: 1.45 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
         text-align: center !important;
         white-space: nowrap !important;
         outline: none !important;
@@ -317,7 +336,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         white-space: nowrap !important;
         display: inline !important;
         font-weight: 800 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
     }}
 
     div[data-testid="stTabs"] button[aria-label*="scroll"],
@@ -332,7 +351,7 @@ html body [role="tablist"] [role="tab"] * {{
     font-size: inherit !important;
     font-weight: inherit !important;
     line-height: inherit !important;
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
     text-align: center !important;
     margin: 0 !important;
 }}
@@ -1406,7 +1425,7 @@ CUSTOM_CSS = f"""
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
 html, body, * {{
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
     word-spacing: normal !important;
     font-variant-ligatures: contextual common-ligatures !important;
     font-feature-settings: "liga" 1, "calt" 1, "rlig" 1 !important;
@@ -1465,7 +1484,7 @@ iframe[title="streamlit_components_v1.html"] {{
 html, body, [class*="css"] {{
     font-family: {APP_FONT} !important;
     font-size: 16px !important;
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
     direction: rtl !important;
     text-align: right !important;
     background-color: {CBE_BG} !important;
@@ -1475,32 +1494,21 @@ html, body, [class*="css"] {{
 }}
 
 /* حماية خط أيقونات Material Symbols الخاصة بـ Streamlit (مثل زر إظهار/إخفاء كلمة المرور) */
-.stApp [data-testid="stIconMaterial"],
-.stApp [data-testid="stIconMaterial"] *,
-.stApp .material-icons,
-.stApp .material-symbols-rounded,
-.stApp .material-symbols-outlined,
-.stApp [data-baseweb="input"] button span,
-.stApp [data-baseweb="input"] [role="button"] span {{
-    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+.stApp span[data-testid="stIconMaterial"] {{
+    font-family: 'Material Symbols Rounded' !important;
     font-feature-settings: 'liga' 1 !important;
     -webkit-font-feature-settings: 'liga' 1 !important;
     text-transform: none !important;
     letter-spacing: normal !important;
     direction: ltr !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    overflow: hidden !important;
 }}
 
 .stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp h1, .stApp h2, .stApp h3,
 .stApp h4, .stApp h5, .stApp h6, .stApp input, .stApp textarea, .stApp select,
 .stApp button:not([aria-label*="password"]):not([aria-label*="Password"]),
-.stApp a, .stApp div[data-baseweb],
-.stApp span:not([data-testid="stIconMaterial"]):not(.material-icons):not(.material-symbols-rounded):not(.material-symbols-outlined) {{
+.stApp a {{
     font-family: {APP_FONT} !important;
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
 }}
 
 .stApp p, .stApp li, .stApp label {{
@@ -2167,7 +2175,7 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
     word-spacing: normal !important;
     line-height: 1.45 !important;
     background-color: {CBE_NAVY} !important;
@@ -2190,7 +2198,7 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] * {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
-    letter-spacing: 0px !important;
+    letter-spacing: normal !important;
     line-height: 1.45 !important;
 }}
 
@@ -2334,7 +2342,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
         min-height: 50px !important;
         font-size: 16.5px !important;
         font-weight: 800 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
         padding: 10px 18px !important;
         white-space: normal !important;
         line-height: 1.45 !important;
@@ -2345,7 +2353,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     div[data-testid="stFormSubmitButton"] > button * {{
         font-size: 16.5px !important;
         font-weight: 800 !important;
-        letter-spacing: 0px !important;
+        letter-spacing: normal !important;
     }}
 
     input, textarea, select {{
@@ -2686,8 +2694,8 @@ if not st.session_state.authenticated:
     with col2:
         st.markdown(f"""
         <div style="background: #FFFFFF; padding: clamp(18px, 4vw, 30px); border-radius: 16px; border: 2px solid {CBE_GOLD}; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: right; margin-top: 12px;" dir="rtl">
-            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px; letter-spacing: 0px;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
-            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px; letter-spacing: 0px;">
+            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px; letter-spacing: normal;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
+            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px; letter-spacing: normal;">
                 إطار تطبيقي مقترح ضمن متطلبات نيل درجة دكتوراه الفلسفة في العلوم البيئية - جامعة عين شمس. يرجى تسجيل الدخول للمتابعة.
             </p>
         </div>
