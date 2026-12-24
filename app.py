@@ -20,8 +20,9 @@ import psycopg2
 
 try:
     from docx import Document
-    from docx.shared import Pt, RGBColor
+    from docx.shared import Pt, RGBColor, Inches
     from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.enum.table import WD_TABLE_ALIGNMENT
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
     HAS_PYTHON_DOCX = True
@@ -149,6 +150,9 @@ CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
 UI_CSS_VERSION = "tabs-v26"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
+
+# نص التنويه الاسترشادي المعتمد في جميع التقارير والملفات المصدرة
+DISCLAIMER_TEXT = "تنويه استرشادي: تُعد مخرجات المنصة أداة مساندة لدعم اتخاذ القرار، ويُوصى بمواءمتها مع السياسات الداخلية لكل مصرف."
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', system-ui, 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
@@ -2482,48 +2486,181 @@ def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
 
 
-def _set_rtl_paragraph(p):
-    """ضبط اتجاه الفقرة RTL في مستندات python-docx."""
-    p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+def _set_rtl_section(section):
+    """ضبط اتجاه القسم/الصفحة بالكامل ليكون من اليمين إلى اليسار (RTL) في ملفات Word."""
+    sectPr = section._sectPr
+    bidi = sectPr.find(qn("w:bidi"))
+    if bidi is None:
+        bidi = OxmlElement("w:bidi")
+        sectPr.append(bidi)
+    bidi.set(qn("w:val"), "1")
+
+
+def _set_rtl_run(run, font_name: str = "Cairo"):
+    """ضبط اتجاه المقطع النصي RTL والخط العربي القياسي لضمان عدم انقلاب الحروف أو الترقيم."""
+    rPr = run._r.get_or_add_rPr()
+    rtl = rPr.find(qn("w:rtl"))
+    if rtl is None:
+        rtl = OxmlElement("w:rtl")
+        rPr.append(rtl)
+    rtl.set(qn("w:val"), "1")
+
+    rFonts = rPr.find(qn("w:rFonts"))
+    if rFonts is None:
+        rFonts = OxmlElement("w:rFonts")
+        rPr.append(rFonts)
+    rFonts.set(qn("w:ascii"), font_name)
+    rFonts.set(qn("w:hAnsi"), font_name)
+    rFonts.set(qn("w:cs"), font_name)
+    rFonts.set(qn("w:eastAsia"), font_name)
+
+    lang = rPr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rPr.append(lang)
+    lang.set(qn("w:bidi"), "ar-EG")
+
+
+def _set_rtl_paragraph(p, alignment=WD_ALIGN_PARAGRAPH.RIGHT, font_name: str = "Cairo"):
+    """ضبط اتجاه الفقرة RTL والمحاذاة يميناً مع تفعيل RTL على كل المقاطع النصية بداخلها."""
+    p.alignment = alignment
     pPr = p._p.get_or_add_pPr()
-    bidi = OxmlElement("w:bidi")
-    pPr.append(bidi)
+
+    bidi = pPr.find(qn("w:bidi"))
+    if bidi is None:
+        bidi = OxmlElement("w:bidi")
+        pPr.append(bidi)
+    bidi.set(qn("w:val"), "1")
+
+    jc = pPr.find(qn("w:jc"))
+    if jc is None:
+        jc = OxmlElement("w:jc")
+        pPr.append(jc)
+    if alignment == WD_ALIGN_PARAGRAPH.CENTER:
+        jc.set(qn("w:val"), "center")
+    elif alignment == WD_ALIGN_PARAGRAPH.LEFT:
+        jc.set(qn("w:val"), "left")
+    elif alignment == WD_ALIGN_PARAGRAPH.JUSTIFY:
+        jc.set(qn("w:val"), "both")
+    else:
+        # في XML الخاص بـ Word مع تفعيل bidi، "right" أو "start" يضمن المحاذاة يميناً بدقة
+        jc.set(qn("w:val"), "right")
+
+    for run in p.runs:
+        _set_rtl_run(run, font_name=font_name)
+
+
+def _add_golden_disclaimer_box(doc, container=None, is_footer: bool = False):
+    """إضافة صندوق التنويه الاسترشادي داخل إطار ذهبي مناسب لهوية المنصة المصرفية."""
+    target = container if container is not None else doc
+    table = target.add_table(rows=1, cols=1)
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.autofit = True
+
+    tblPr = table._tbl.tblPr
+    bidiVisual = OxmlElement("w:bidiVisual")
+    tblPr.append(bidiVisual)
+
+    tblW = OxmlElement("w:tblW")
+    tblW.set(qn("w:w"), "5000")
+    tblW.set(qn("w:type"), "pct")
+    tblPr.append(tblW)
+
+    cell = table.cell(0, 0)
+    tcPr = cell._tc.get_or_add_tcPr()
+
+    # خلفية عاجية ناعمة متناغمة مع الذهبي الملكي
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), "FFFDF7")
+    tcPr.append(shd)
+
+    # إطار ذهبي (C5A059) من جميع الجوانب مع حد أيمن أعرض باللون الذهبي
+    tcBorders = OxmlElement("w:tcBorders")
+    for side, sz in [("top", "12"), ("bottom", "12"), ("left", "12"), ("right", "24")]:
+        b = OxmlElement(f"w:{side}")
+        b.set(qn("w:val"), "single")
+        b.set(qn("w:sz"), sz)
+        b.set(qn("w:space"), "0")
+        b.set(qn("w:color"), "C5A059")
+        tcBorders.append(b)
+    tcPr.append(tcBorders)
+
+    # هوامش داخلية مريحة للنص
+    tcMar = OxmlElement("w:tcMar")
+    pad_tb = "80" if is_footer else "120"
+    for side, val in [("top", pad_tb), ("bottom", pad_tb), ("left", "160"), ("right", "180")]:
+        node = OxmlElement(f"w:{side}")
+        node.set(qn("w:w"), val)
+        node.set(qn("w:type"), "dxa")
+        tcMar.append(node)
+    tcPr.append(tcMar)
+
+    p = cell.paragraphs[0]
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(0)
+    p.paragraph_format.line_spacing = 1.3
+
+    label_run = p.add_run("تنويه استرشادي: ")
+    label_run.bold = True
+    label_run.font.size = Pt(8.5 if is_footer else 9.5)
+    label_run.font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
+
+    body_text = DISCLAIMER_TEXT.replace("تنويه استرشادي:", "").strip()
+    body_run = p.add_run(body_text)
+    body_run.bold = False
+    body_run.font.size = Pt(8.5 if is_footer else 9.5)
+    body_run.font.color.rgb = RGBColor(0x33, 0x41, 0x55)
+
+    _set_rtl_paragraph(p, alignment=WD_ALIGN_PARAGRAPH.RIGHT)
 
 
 def build_native_docx(title: str, subtitle: str, html_body: str) -> tuple[bytes, str, str]:
-    """تحويل المحتوى إلى ملف Word (.docx) أصلي 100% مع ترويسة وتذييل رسمي واتجاه RTL."""
+    """تحويل المحتوى إلى ملف Word (.docx) أصلي 100% بمحاذاة عربية RTL كاملة وإطار ذهبي للتنويه الاسترشادي."""
     if HAS_PYTHON_DOCX:
         doc = Document()
         section = doc.sections[0]
+        _set_rtl_section(section)
 
+        # الترويسة
         header = section.header
         hp = header.paragraphs[0]
         hp.text = "المنصة الوطنية الذكية لحوكمة القطاع المصرفي وتقارير الاستدامة (SSGI)"
-        _set_rtl_paragraph(hp)
         if hp.runs:
             hp.runs[0].font.size = Pt(9)
             hp.runs[0].font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+        _set_rtl_paragraph(hp, alignment=WD_ALIGN_PARAGRAPH.RIGHT)
 
+        # التذييل (يتضمن الإطار الذهبي للتنويه الاسترشادي + حقوق النشر)
         footer = section.footer
-        fp = footer.paragraphs[0]
-        fp.text = f"جميع الحقوق محفوظة للدراسة البحثية © 2026 | تاريخ التوليد: {datetime.now().strftime('%Y-%m-%d')}"
-        _set_rtl_paragraph(fp)
-        if fp.runs:
-            fp.runs[0].font.size = Pt(9)
-            fp.runs[0].font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+        _add_golden_disclaimer_box(doc, container=footer, is_footer=True)
+        fp = footer.add_paragraph()
+        fp.paragraph_format.space_before = Pt(4)
+        fp.paragraph_format.space_after = Pt(0)
+        fr = fp.add_run(f"جميع الحقوق محفوظة للدراسة البحثية © 2026 | تاريخ التوليد: {datetime.now().strftime('%Y-%m-%d')}")
+        fr.font.size = Pt(8.5)
+        fr.font.color.rgb = RGBColor(0x64, 0x74, 0x8B)
+        _set_rtl_paragraph(fp, alignment=WD_ALIGN_PARAGRAPH.CENTER)
 
+        # العنوان الرئيسي
         h_main = doc.add_heading(clean_text(title), level=0)
-        h_main.alignment = WD_ALIGN_PARAGRAPH.CENTER
         if h_main.runs:
             h_main.runs[0].font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
+            h_main.runs[0].font.size = Pt(18)
+            h_main.runs[0].bold = True
+        _set_rtl_paragraph(h_main, alignment=WD_ALIGN_PARAGRAPH.CENTER)
 
+        # العنوان الفرعي
         if subtitle:
             p_sub = doc.add_paragraph(clean_text(subtitle))
-            p_sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
             if p_sub.runs:
                 p_sub.runs[0].font.size = Pt(11)
                 p_sub.runs[0].font.color.rgb = RGBColor(0xC5, 0xA0, 0x59)
+                p_sub.runs[0].bold = True
+            _set_rtl_paragraph(p_sub, alignment=WD_ALIGN_PARAGRAPH.CENTER)
 
+        # تطبيع النص وتحويله لفقرات عربية بمحاذاة يمين كاملة
         normalized = re.sub(r"<(br|hr)\s*/?>", "\n", html_body, flags=re.IGNORECASE)
         normalized = re.sub(r"</(p|div|h[1-6]|li|tr)>", "\n", normalized, flags=re.IGNORECASE)
         normalized = re.sub(r"<li[^>]*>", "• ", normalized, flags=re.IGNORECASE)
@@ -2537,15 +2674,33 @@ def build_native_docx(title: str, subtitle: str, html_body: str) -> tuple[bytes,
                 sec_title = line[4:].strip()
                 if sec_title:
                     hd = doc.add_heading(sec_title, level=2)
-                    _set_rtl_paragraph(hd)
                     if hd.runs:
                         hd.runs[0].font.color.rgb = RGBColor(0x00, 0x2B, 0x49)
+                        hd.runs[0].font.size = Pt(13)
+                        hd.runs[0].bold = True
+                    _set_rtl_paragraph(hd, alignment=WD_ALIGN_PARAGRAPH.RIGHT)
             elif line.startswith("• "):
-                p = doc.add_paragraph(line[2:].strip(), style="List Bullet")
-                _set_rtl_paragraph(p)
+                p = doc.add_paragraph()
+                p.paragraph_format.space_after = Pt(4)
+                p.paragraph_format.line_spacing = 1.4
+                r = p.add_run("• " + line[2:].strip())
+                r.font.size = Pt(11)
+                r.font.color.rgb = RGBColor(0x1E, 0x29, 0x3B)
+                _set_rtl_paragraph(p, alignment=WD_ALIGN_PARAGRAPH.RIGHT)
             else:
-                p = doc.add_paragraph(line)
-                _set_rtl_paragraph(p)
+                p = doc.add_paragraph()
+                p.paragraph_format.space_after = Pt(6)
+                p.paragraph_format.line_spacing = 1.5
+                r = p.add_run(line)
+                r.font.size = Pt(11)
+                r.font.color.rgb = RGBColor(0x0F, 0x17, 0x2A)
+                _set_rtl_paragraph(p, alignment=WD_ALIGN_PARAGRAPH.RIGHT)
+
+        # إضافة صندوق التنويه الاسترشادي بالإطار الذهبي في نهاية محتوى التقرير أيضاً
+        spacer = doc.add_paragraph()
+        spacer.paragraph_format.space_before = Pt(10)
+        spacer.paragraph_format.space_after = Pt(4)
+        _add_golden_disclaimer_box(doc, container=doc, is_footer=False)
 
         buf = io.BytesIO()
         doc.save(buf)
@@ -2556,13 +2711,16 @@ def build_native_docx(title: str, subtitle: str, html_body: str) -> tuple[bytes,
         )
 
     fallback_html = f"""
-    <html dir="rtl">
+    <html dir="rtl" lang="ar">
     <head><meta charset="utf-8"><title>{title}</title></head>
     <body style="font-family: 'Cairo', Arial, sans-serif; text-align: right; direction: rtl; line-height: 1.8;">
         <h1 style="color: {CBE_NAVY}; text-align: center;">{title}</h1>
         <p style="text-align: center; color: {CBE_GOLD};">{subtitle}</p>
         <hr>
-        {html_body}
+        <div dir="rtl" style="text-align: right;">{html_body}</div>
+        <div dir="rtl" style="margin-top: 24px; padding: 12px 16px; border: 2px solid {CBE_GOLD}; border-right: 6px solid {CBE_GOLD}; background-color: #FFFDF7; border-radius: 6px; text-align: right; font-size: 13px; color: #334155;">
+            <strong style="color: {CBE_NAVY};">تنويه استرشادي:</strong> تُعد مخرجات المنصة أداة مساندة لدعم اتخاذ القرار، ويُوصى بمواءمتها مع السياسات الداخلية لكل مصرف.
+        </div>
     </body>
     </html>
     """
