@@ -149,7 +149,7 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v26"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
+UI_CSS_VERSION = "tabs-v27"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', system-ui, 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
@@ -252,7 +252,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 14.5px !important;
         line-height: 1.4 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
         word-spacing: normal !important;
         text-align: center !important;
         white-space: normal !important;
@@ -266,7 +266,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
     html body [role="tablist"] [role="tab"] * {{
         white-space: normal !important;
         font-weight: 800 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
     }}
 }}
 
@@ -325,7 +325,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         font-weight: 800 !important;
         font-size: 15.5px !important;
         line-height: 1.45 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
         text-align: center !important;
         white-space: nowrap !important;
         outline: none !important;
@@ -337,7 +337,7 @@ div[data-testid="stTabs"] [data-baseweb="tab-list"] [role="tablist"] {{
         white-space: nowrap !important;
         display: inline !important;
         font-weight: 800 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
     }}
 
     div[data-testid="stTabs"] button[aria-label*="scroll"],
@@ -352,7 +352,7 @@ html body [role="tablist"] [role="tab"] * {{
     font-size: inherit !important;
     font-weight: inherit !important;
     line-height: inherit !important;
-    letter-spacing: normal !important;
+    letter-spacing: 0 !important;
     text-align: center !important;
     margin: 0 !important;
 }}
@@ -1425,13 +1425,35 @@ CUSTOM_CSS = f"""
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
-html, body, * {{
-    letter-spacing: normal !important;
+/* قواعد أساسية لمنع تبعثر أو تقطّع الحروف العربية وتفعيل وصل الحروف */
+html, body, [class*="css"] {{
+    font-family: {APP_FONT} !important;
+    font-size: 16px !important;
+    direction: rtl !important;
+    text-align: right !important;
+    unicode-bidi: isolate !important;
+    letter-spacing: 0 !important;
     word-spacing: normal !important;
-    font-variant-ligatures: contextual common-ligatures !important;
-    font-feature-settings: "liga" 1, "calt" 1, "rlig" 1 !important;
+    font-variant-ligatures: normal !important;
+    font-feature-settings: "liga" 1, "calt" 1, "kern" 1 !important;
+    background-color: {CBE_BG} !important;
+    border: none !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
     text-rendering: optimizeLegibility !important;
     -webkit-font-smoothing: antialiased !important;
+}}
+
+.stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp h1, .stApp h2, .stApp h3,
+.stApp h4, .stApp h5, .stApp h6, .stApp input, .stApp textarea, .stApp select,
+.stApp button:not([aria-label*="password"]):not([aria-label*="Password"]),
+.stApp a, .stApp div[data-baseweb],
+.stApp span:not([data-testid="stIconMaterial"]):not(.google-material-icons) {{
+    font-family: {APP_FONT} !important;
+    letter-spacing: 0 !important;
+    word-spacing: normal !important;
+    font-variant-ligatures: normal !important;
+    font-feature-settings: "liga" 1, "calt" 1, "kern" 1 !important;
 }}
 
 @font-face {{
@@ -1482,34 +1504,51 @@ iframe[title="streamlit_components_v1.html"] {{
     overflow: hidden !important;
 }}
 
-html, body, [class*="css"] {{
-    font-family: {APP_FONT} !important;
-    font-size: 16px !important;
-    letter-spacing: normal !important;
-    direction: rtl !important;
-    text-align: right !important;
-    background-color: {CBE_BG} !important;
-    border: none !important;
-    margin-top: 0 !important;
-    padding-top: 0 !important;
-}}
-
-/* حماية خط أيقونات Material Symbols الخاصة بـ Streamlit (مثل زر إظهار/إخفاء كلمة المرور) */
+/* حماية مفاتيح وأيقونات Streamlit من ظهور أسماء الأيقونات كنص أو تراكبها */
+[data-testid="stIconMaterial"],
+.google-material-icons,
 .stApp span[data-testid="stIconMaterial"] {{
-    font-family: 'Material Symbols Rounded' !important;
+    font-family: 'Material Symbols Rounded', 'Material Icons' !important;
     font-feature-settings: 'liga' 1 !important;
     -webkit-font-feature-settings: 'liga' 1 !important;
     text-transform: none !important;
-    letter-spacing: normal !important;
+    letter-spacing: 0 !important;
     direction: ltr !important;
 }}
 
-.stApp p, .stApp label, .stApp li, .stApp td, .stApp th, .stApp h1, .stApp h2, .stApp h3,
-.stApp h4, .stApp h5, .stApp h6, .stApp input, .stApp textarea, .stApp select,
-.stApp button:not([aria-label*="password"]):not([aria-label*="Password"]),
-.stApp a {{
+/* معالجة اتجاه وحواف حقول الإدخال وكلمات المرور ومنع تسرب أو تقطّع الحروف/الرموز */
+div[data-testid="stTextInput"],
+div[data-testid="stTextInput"] > div,
+div[data-testid="stTextInput"] div[data-baseweb="input"],
+div[data-testid="stTextInput"] div[data-baseweb="base-input"] {{
+    direction: rtl !important;
+    border-radius: 10px !important;
+}}
+
+div[data-testid="stTextInput"] input {{
+    direction: rtl !important;
+    unicode-bidi: plaintext !important;
+    text-align: right !important;
+    letter-spacing: 0 !important;
+    word-spacing: normal !important;
     font-family: {APP_FONT} !important;
-    letter-spacing: normal !important;
+    overflow: hidden !important;
+}}
+
+div[data-testid="stTextInput"] input::placeholder {{
+    direction: rtl !important;
+    text-align: right !important;
+    letter-spacing: 0 !important;
+    word-spacing: normal !important;
+    font-family: {APP_FONT} !important;
+}}
+
+/* استثناء أزرار وأيقونات إظهار/إخفاء كلمة المرور من فرض الخط العربي أو حجب العرض */
+div[data-testid="stTextInput"] button,
+div[data-testid="stTextInput"] button *,
+[data-testid="InputInstructions"] {{
+    font-family: 'Material Symbols Rounded', 'Material Icons', sans-serif !important;
+    overflow: visible !important;
 }}
 
 .stApp p, .stApp li, .stApp label {{
@@ -2176,7 +2215,7 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
-    letter-spacing: normal !important;
+    letter-spacing: 0 !important;
     word-spacing: normal !important;
     line-height: 1.45 !important;
     background-color: {CBE_NAVY} !important;
@@ -2199,7 +2238,7 @@ button[data-testid="stBaseButton-secondaryFormSubmit"] * {{
     font-family: {APP_FONT} !important;
     font-size: 17px !important;
     font-weight: 800 !important;
-    letter-spacing: normal !important;
+    letter-spacing: 0 !important;
     line-height: 1.45 !important;
 }}
 
@@ -2343,7 +2382,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
         min-height: 50px !important;
         font-size: 16.5px !important;
         font-weight: 800 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
         padding: 10px 18px !important;
         white-space: normal !important;
         line-height: 1.45 !important;
@@ -2354,7 +2393,7 @@ div[data-testid="stFormSubmitButton"] > button:focus {{
     div[data-testid="stFormSubmitButton"] > button * {{
         font-size: 16.5px !important;
         font-weight: 800 !important;
-        letter-spacing: normal !important;
+        letter-spacing: 0 !important;
     }}
 
     input, textarea, select {{
@@ -2824,9 +2863,9 @@ if not st.session_state.authenticated:
     col1, col2, col3 = st.columns([1, 2, 1])
     with col2:
         st.markdown(f"""
-        <div style="background: #FFFFFF; padding: clamp(18px, 4vw, 30px); border-radius: 16px; border: 2px solid {CBE_GOLD}; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: right; margin-top: 12px;" dir="rtl">
-            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px; letter-spacing: normal;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
-            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px; letter-spacing: normal;">
+        <div style="background: #FFFFFF; padding: clamp(18px, 4vw, 30px); border-radius: 16px; border: 2px solid {CBE_GOLD}; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: right; margin-top: 12px; direction: rtl; letter-spacing: 0; word-spacing: normal;" dir="rtl">
+            <h2 style="color: {CBE_NAVY}; text-align: center; font-weight: 800; font-size: clamp(20px, 4.2vw, 25px); margin-bottom: 12px; letter-spacing: 0; word-spacing: normal;">🏛️ مقترح المنصة الوطنية الذكية لتعزيز الحوكمة المؤسسية بالقطاع المصرفي المصري (رصين)</h2>
+            <p style="color: #334155; text-align: center; font-size: 16px; line-height: 1.7; margin-bottom: 12px; letter-spacing: 0; word-spacing: normal;">
                 إطار تطبيقي مقترح ضمن متطلبات نيل درجة دكتوراه الفلسفة في العلوم البيئية - جامعة عين شمس. يرجى تسجيل الدخول للمتابعة.
             </p>
         </div>
