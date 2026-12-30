@@ -3169,10 +3169,10 @@ with tab_home:
         <span style="color: {CBE_NAVY}; font-weight: 800; font-size: 14.5px; margin-left: 6px;">🏛️ المواءمة الدولية والرقابية:</span>
         <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">المركزي المصري (CBE)</span>
         <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">رؤية مصر 2030</span>
-        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">GRI</span>
-        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">ISSB</span>
-        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">Basel</span>
-        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">EU AI Act</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">GRI</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">ISSB</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">Basel</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">EU AI Act</span>
     </div>
     """, unsafe_allow_html=True)
 
