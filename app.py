@@ -5635,6 +5635,13 @@ with tab4:
     if not ssgi_records_dec:
         st.warning("⚠️ يرجى أولاً إدخال بيانات البنك وحساب مؤشر SSGI في التبويب الثاني للتمكن من توليد لوحة القرار والتوصيات.")
     else:
+        def _make_horizon_badge(label: str, bg: str, color: str, border: str) -> str:
+            return (
+                f"<span style='display:inline-block; background:{bg}; color:{color}; border:1px solid {border}; "
+                f"border-radius:12px; padding:1px 9px; font-size:11.5px; font-weight:800; margin-left:6px; white-space:nowrap;'>"
+                f"⏱️ {label}</span>"
+            )
+
         def build_bank_decision_package(bank_row):
             b_name = bank_row["البنك"]
             score = float(bank_row["مؤشر SSGI المركب"])
@@ -5666,6 +5673,10 @@ with tab4:
                     f"<b>تفعيل الريادة الإقليمية والرقابة الذكية لـ ({b_name}):</b> توظيف جاهزية منصات المعلومات ({s_val}%) لتطبيق أنظمة الامتثال الرقابي الآلي المباشر (RegTech) وتصدير الخدمات المالية الرقمية.",
                     f"<b>تعظيم الحوكمة المؤسسية المتقدمة:</b> استثمار رصيد الحوكمة ({i_val}%) في تأسيس لجنة متخصصة لحوكمة الذكاء الاصطناعي والسيادة الرقمية على مستوى مجلس الإدارة."
                 ]
+                rec_horizons = [
+                    ("متوسط: 6–12 شهراً", "#FFFBEB", "#92400E", "#FDE68A"),
+                    ("استراتيجي: +12 شهراً", "#ECFDF5", "#065F46", "#A7F3D0"),
+                ]
             elif score >= 50:
                 urgency_badge = "أولوية تدخل تصحيحي متوسط المدى 🟡"
                 urgency_color = "#F59E0B"
@@ -5673,12 +5684,20 @@ with tab4:
                     f"<b>سد الفجوة ذات الوزن الأعلى في ({b_name}):</b> توجيه مخصصات التطوير الفورية لمعالجة <b>{top_gap_axis}</b> (الذي يستنزف {top_gap_loss} نقطة من المؤشر المركب) ورفع كفاءة <b>{weakest_pillar} ({weakest_val}%)</b>.",
                     f"<b>تعزيز فاعلية لجان المراجعة والمخاطر:</b> ربط مؤشرات الأداء التنفيذية للإدارة العليا برفع درجة الحوكمة المؤسسية من ({i_val}%) إلى مستهدف رقابي لا يقل عن (80%)."
                 ]
+                rec_horizons = [
+                    ("عاجل: 0–6 أشهر", "#FEF2F2", "#991B1B", "#FECACA"),
+                    ("متوسط: 6–12 شهراً", "#FFFBEB", "#92400E", "#FDE68A"),
+                ]
             else:
                 urgency_badge = "أولوية تدخل رقابي طارئ وعاجل 🔴"
                 urgency_color = "#EF4444"
                 recs_list = [
                     f"<b>خطة طوارئ هيكلية عاجلة لـ ({b_name}):</b> إيقاف التوسع غير الممنهج وإعادة بناء البنية التحتية لمنصات المعلومات ({s_val}%) لضمان أمن البيانات واستمرارية الأعمال.",
                     f"<b>إعادة هيكلة منظومة الحوكمة والامتثال:</b> تفعيل رقابة صارمة من لجنة المراجعة ومجلس الإدارة لمعالجة القصور الحاد في الحوكمة ({i_val}%) والامتثال الفوري لتعليمات البنك المركزي."
+                ]
+                rec_horizons = [
+                    ("عاجل: 0–6 أشهر", "#FEF2F2", "#991B1B", "#FECACA"),
+                    ("عاجل: 0–6 أشهر", "#FEF2F2", "#991B1B", "#FECACA"),
                 ]
 
             if s_val >= 80:
@@ -5717,6 +5736,7 @@ with tab4:
                 "top_gap_axis": top_gap_axis,
                 "top_gap_loss": top_gap_loss,
                 "recs": recs_list,
+                "rec_horizons": rec_horizons,
                 "deep": deep_analysis_text
             }
 
@@ -5759,10 +5779,17 @@ with tab4:
             if st.session_state.decision_results_dict:
                 for k, v in st.session_state.decision_results_dict.items():
                     u_badge = v.get("urgency_badge", "توصيات تنفيذية معتمدة")
+                    r_hz = v.get("rec_horizons", [
+                        ("متوسط: 6–12 شهراً", "#FFFBEB", "#92400E", "#FDE68A"),
+                        ("استراتيجي: +12 شهراً", "#ECFDF5", "#065F46", "#A7F3D0"),
+                    ])
                     dec_body_items += f"""
                     <h3>تقرير وتوصيات بنك: {v['bank']} (المؤشر المركب: {v['score_str']}) — [{u_badge}]</h3>
                     <p><b>🎯 القرارات والتوصيات الاستراتيجية الموجهة لمجلس الإدارة:</b></p>
-                    <ul><li>{v['recs'][0]}</li><li>{v['recs'][1]}</li></ul>
+                    <ul>
+                        <li><b>[{r_hz[0][0]}]</b> {v['recs'][0]}</li>
+                        <li><b>[{r_hz[1][0]}]</b> {v['recs'][1]}</li>
+                    </ul>
                     <p><b>💡 مصفوفة التكليفات التنفيذية حسب الإدارات واللجان المختصة:</b></p>
                     <div>{v['deep']}</div>
                     <hr>
@@ -5814,6 +5841,12 @@ with tab4:
                     r_disp = item.get("r_val", "-")
                     gap_axis_disp = item.get("top_gap_axis", "")
                     gap_loss_disp = item.get("top_gap_loss", 0)
+                    r_hz = item.get("rec_horizons", [
+                        ("متوسط: 6–12 شهراً", "#FFFBEB", "#92400E", "#FDE68A"),
+                        ("استراتيجي: +12 شهراً", "#ECFDF5", "#065F46", "#A7F3D0"),
+                    ])
+                    hz_badge_0 = _make_horizon_badge(*r_hz[0])
+                    hz_badge_1 = _make_horizon_badge(*r_hz[1])
 
                     gap_banner = (
                         f"<div style='background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 6px; padding: 7px 12px; margin-bottom: 10px; font-size: 12.5px; color: #92400E;'>"
@@ -5851,9 +5884,9 @@ with tab4:
 
                         <div style="background: {CBE_BG}; padding: 14px; border-radius: 8px; border-right: 4px solid {CBE_GOLD};">
                             <p style="font-weight: bold; color: {CBE_NAVY}; margin-bottom: 6px; text-align: right; font-size: 14px;">🎯 القرارات والتوصيات الاستراتيجية الموجهة لمجلس الإدارة:</p>
-                            <ul style="margin: 0; padding-right: 20px; color: #1E293B; line-height: 1.8; text-align: right; font-size: 13.5px;">
-                                <li style="margin-bottom: 6px;">{item['recs'][0]}</li>
-                                <li>{item['recs'][1]}</li>
+                            <ul style="margin: 0; padding-right: 20px; color: #1E293B; line-height: 1.85; text-align: right; font-size: 13.5px;">
+                                <li style="margin-bottom: 8px;">{hz_badge_0} {item['recs'][0]}</li>
+                                <li>{hz_badge_1} {item['recs'][1]}</li>
                             </ul>
                             <hr style="border: 0; border-top: 1px solid #CBD5E1; margin: 12px 0;">
                             <p style="font-weight: bold; color: {CBE_NAVY}; margin-bottom: 6px; text-align: right; font-size: 14px;">💡 مصفوفة التكليفات التنفيذية حسب الإدارات واللجان المختصة:</p>
@@ -5899,6 +5932,8 @@ with tab5:
                 by="مؤشر SSGI المركب", ascending=False
             ).reset_index(drop=True)
 
+            total_banks_count = len(df_rep)
+            sector_avg_ssgi = round(float(df_rep["مؤشر SSGI المركب"].mean()), 2)
             top_row = df_rep.iloc[0]
             top_bank = top_row["البنك"]
             top_score = top_row["مؤشر SSGI المركب"]
@@ -5981,10 +6016,33 @@ with tab5:
 
             header_html = f"""
             <div dir="rtl" style="text-align: right; background: #FFFFFF; padding: 30px; border-radius: 14px; border: 2px solid {CBE_GOLD}; line-height: 1.9; box-shadow: 0 6px 20px rgba(0,0,0,0.08);">
-              <div style="text-align: center; border-bottom: 2px solid {CBE_GOLD}; padding-bottom: 15px; margin-bottom: 25px;">
+              <div style="text-align: center; border-bottom: 2px solid {CBE_GOLD}; padding-bottom: 15px; margin-bottom: 20px;">
                 <h2 style="color: {CBE_NAVY}; font-weight: 800; margin: 0;">📑 التقرير التنفيذي الموحد لحوكمة القطاع المصرفي وتقارير الاستدامة</h2>
                 <p style="color: #64748B; font-size: 14.5px; margin-top: 6px;">ملخص استراتيجي موجه للقيادات العليا وصناع القرار - بناءً على المعطيات والمخرجات المطلوبة </p>
               </div>
+            """
+
+            summary_3_kpi_html = f"""
+            <div dir="rtl" style="background: linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%); border: 1.5px solid {CBE_GOLD}; border-radius: 12px; padding: 16px; margin-bottom: 22px;">
+                <div style="font-size: 14px; font-weight: 800; color: {CBE_NAVY}; margin-bottom: 10px; text-align: right;">
+                    ⚡ الخلاصة في 3 أرقام (لوحة قيادة جاهزة للاجتماع)
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; text-align: center;">
+                    <div style="background: #FFFFFF; border-radius: 10px; padding: 12px; border-top: 4px solid {CBE_NAVY}; box-shadow: 0 2px 6px rgba(0,43,73,0.05);">
+                        <div style="font-size: 12px; color: #64748B; font-weight: 700; margin-bottom: 4px;">إجمالي البنوك المشخصة</div>
+                        <div style="font-size: 24px; font-weight: 900; color: {CBE_NAVY}; line-height: 1.2;">{total_banks_count}</div>
+                    </div>
+                    <div style="background: #FFFFFF; border-radius: 10px; padding: 12px; border-top: 4px solid {CBE_GOLD}; box-shadow: 0 2px 6px rgba(0,43,73,0.05);">
+                        <div style="font-size: 12px; color: #64748B; font-weight: 700; margin-bottom: 4px;">متوسط مؤشر القطاع (SSGI)</div>
+                        <div style="font-size: 24px; font-weight: 900; color: {CBE_NAVY}; line-height: 1.2;">{sector_avg_ssgi}%</div>
+                    </div>
+                    <div style="background: #FFFFFF; border-radius: 10px; padding: 12px; border-top: 4px solid #10B981; box-shadow: 0 2px 6px rgba(0,43,73,0.05);">
+                        <div style="font-size: 12px; color: #64748B; font-weight: 700; margin-bottom: 4px;">أعلى بنك أداءً</div>
+                        <div style="font-size: 16px; font-weight: 900; color: {CBE_NAVY}; line-height: 1.3;">{top_bank}</div>
+                        <div style="font-size: 13px; font-weight: 800; color: #059669;">{top_score}%</div>
+                    </div>
+                </div>
+            </div>
             """
 
             top_block_html = f"""
@@ -5995,7 +6053,7 @@ with tab5:
                     <p style="margin: 0 0 6px 0; color: {CBE_NAVY}; font-weight: bold;">🏛️ الملامح التأسيسية والمعطيات التاريخية للبنك المتصدر ({top_bank}):</p>
                     <p style="margin: 0; color: #334155; font-size: 13.5px; line-height: 1.7;">{top_bank_profile_info}</p>
                 </div>
-                <p style="margin: 0;">إجمالي البنوك والسجلات الخاضعة للتشخيص والتحليل المنظومي حتى الآن: <b>{len(df_rep)} سجل مصرفي</b>.</p>
+                <p style="margin: 0;">إجمالي البنوك والسجلات الخاضعة للتشخيص والتحليل المنظومي حتى الآن: <b>{total_banks_count} سجل مصرفي</b>.</p>
             </div>
             <h4 style='color: #002B49; margin-bottom: 12px;'>📋 ترتيب الملخص التراكمي للبنوك:</h4>
             """
@@ -6012,7 +6070,7 @@ with tab5:
                 """
                 summary_cards.append(summary_card)
 
-            report_html = header_html + top_block_html + "".join(summary_cards) + "".join(cards_html_list) + "</div>"
+            report_html = header_html + summary_3_kpi_html + top_block_html + "".join(summary_cards) + "".join(cards_html_list) + "</div>"
             st.markdown(flat_html(report_html), unsafe_allow_html=True)
 
             word_content = f"""
@@ -6022,10 +6080,24 @@ with tab5:
                 <h1 style="color: {CBE_NAVY}; text-align: center;">📑 التقرير التنفيذي الموحد لحوكمة القطاع المصرفي وتقارير الاستدامة</h1>
                 <p style="text-align: center; color: #64748B;">ملخص استراتيجي موجه للقيادات العليا وصناع القرار (SSGI)</p>
                 <hr>
+                <h3>⚡ الخلاصة في 3 أرقام:</h3>
+                <table border="1" cellspacing="0" cellpadding="8" style="width: 100%; border-collapse: collapse; text-align: center;">
+                    <tr style="background-color: #F1F5F9; font-weight: bold;">
+                        <th>إجمالي البنوك المشخصة</th>
+                        <th>متوسط مؤشر القطاع (SSGI)</th>
+                        <th>أعلى بنك أداءً</th>
+                    </tr>
+                    <tr>
+                        <td><b>{total_banks_count}</b></td>
+                        <td><b>{sector_avg_ssgi}%</b></td>
+                        <td><b>{top_bank} ({top_score}%)</b></td>
+                    </tr>
+                </table>
+                <hr>
                 <h3>🏆 مؤشرات الأداء العام والريادة المصرفية:</h3>
                 <p>يتصدّر البنك التالي قائمة الحوكمة الذكية المستدامة: <b>{top_bank}</b> بقيمة مركبة تبلغ {top_score_str}.</p>
                 <p><b>معطيات وتاريخ التأسيس:</b> {top_bank_profile_info}</p>
-                <p>إجمالي البنوك والسجلات الخاضعة للتشخيص والتحليل المنظومي: <b>{len(df_rep)} سجل مصرفي</b>.</p>
+                <p>إجمالي البنوك والسجلات الخاضعة للتشخيص والتحليل المنظومي: <b>{total_banks_count} سجل مصرفي</b>.</p>
                 <hr>
                 <h3>📈 ملخص النتائج التحليلية التراكمية والمعمقة لكافة أقسام المنصة:</h3>
                 {word_blocks_html}
@@ -6042,7 +6114,6 @@ with tab5:
                 mime="application/msword",
                 use_container_width=True
             )
-
 # ------------------------------------------------------------------------------
 # التبويب السادس: تقييم ومولد تقارير الاستدامة والدليل العملي الشامل
 # ------------------------------------------------------------------------------
