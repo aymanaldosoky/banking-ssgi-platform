@@ -5487,6 +5487,38 @@ with tab3:
                     delta = round(simulated_val - base_val, 2)
                     score_str_plain = get_colored_score_html(simulated_val)
 
+                    # حساب شارة «العائد على الجهد» (Impact Highlight)
+                    pillar_deltas = {
+                        "منصات المعلومات (SIP)": round(sim_s - s_val, 1),
+                        "الحوكمة المؤسسية (IG)": round(sim_i - i_val, 1),
+                        "تقارير الاستدامة (SR)": round(sim_r - r_val, 1),
+                    }
+                    if delta < 0:
+                        impact_pillar = min(pillar_deltas, key=pillar_deltas.get)
+                        impact_val = pillar_deltas[impact_pillar]
+                        impact_badge_html = (
+                            f"<div style='background: #FEF2F2; border: 1px solid #FECACA; border-right: 4px solid #DC2626; "
+                            f"color: #991B1B; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 800;'>"
+                            f"⚠️ تحذير انكماش | أشد تراجع متوقع: <b>{impact_val:+.1f}%</b> في {impact_pillar}</div>"
+                        )
+                    else:
+                        impact_pillar = max(pillar_deltas, key=pillar_deltas.get)
+                        impact_val = pillar_deltas[impact_pillar]
+                        impact_badge_html = (
+                            f"<div style='background: #ECFDF5; border: 1px solid #A7F3D0; border-right: 4px solid #10B981; "
+                            f"color: #065F46; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px; font-weight: 800;'>"
+                            f"🚀 العائد على الجهد | أعلى أثر متوقع: <b>{impact_val:+.1f}%</b> في {impact_pillar}</div>"
+                        )
+
+                    # مؤشر بصري سريع للانكماش على بطاقة صافي التغير
+                    is_contraction = delta < 0
+                    card_border_color = "#DC2626" if is_contraction else CBE_GOLD
+                    net_change_bg = "#FEE2E2" if is_contraction else "#DCFCE7"
+                    net_change_color = "#991B1B" if is_contraction else "#166534"
+                    net_change_border = "#FCA5A5" if is_contraction else "#86EFAC"
+                    net_change_label = "🔻 صافي التغير (انكماش):" if is_contraction else "صافي التغير:"
+                    card_bg_color = "#FFFBFB" if is_contraction else "#FFFFFF"
+
                     deep_analysis = flat_html(f"""
                     <div style="background: #F8FAFC; padding: 16px; border-radius: 8px; border: 1px solid #CBD5E1; margin-top: 10px;" dir="rtl">
                         <p style="font-weight: bold; color: {CBE_NAVY}; margin-bottom: 8px; text-align: right;">📊 التحليل التفصيلي لمسار المحاور الثلاثة لبنك ({sim_bank_sel}):</p>
@@ -5499,15 +5531,16 @@ with tab3:
                     """)
 
                     box_html = flat_html(f"""
-                    <div dir="rtl" style="text-align: right; background: #FFFFFF; padding: 22px; border-radius: 12px; border: 1.5px solid {CBE_GOLD}; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
+                    <div dir="rtl" style="text-align: right; background: {card_bg_color}; padding: 22px; border-radius: 12px; border: 1.5px solid {card_border_color}; margin-bottom: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.06);">
                       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid #E2E8F0; padding-bottom: 8px; margin-bottom: 12px;">
                           <h4 style="color: {CBE_NAVY}; font-weight: bold; margin: 0; font-size: 16px;">📈 محاكاة: <span style="color: {CBE_GOLD};">{sim_bank_sel}</span></h4>
-                          <span style="background: #F1F5F9; color: {CBE_NAVY}; padding: 3px 10px; border-radius: 15px; font-size: 12px; font-weight: bold;">{scenario_dropdown}</span>
+                          <span style="background: {'#FEF2F2' if is_contraction else '#F1F5F9'}; color: {'#991B1B' if is_contraction else CBE_NAVY}; border: 1px solid {'#FECACA' if is_contraction else '#E2E8F0'}; padding: 3px 10px; border-radius: 15px; font-size: 12px; font-weight: bold;">{scenario_dropdown}</span>
                       </div>
+                      {impact_badge_html}
                       <p style="font-size: 14.5px; margin-bottom: 12px; color: #1E293B;">
                           <b>القيمة المتوقعة للمؤشر المركب:</b> {score_str_plain} 
-                          <span style="background: {'#DCFCE7' if delta >= 0 else '#FEE2E2'}; color: {'#166534' if delta >= 0 else '#991B1B'}; padding: 2px 8px; border-radius: 6px; font-weight: bold; margin-right: 6px;">
-                              صافي التغير: {delta:+.2f}
+                          <span style="background: {net_change_bg}; color: {net_change_color}; border: 1px solid {net_change_border}; padding: 3px 10px; border-radius: 6px; font-weight: 800; margin-right: 6px;">
+                              {net_change_label} {delta:+.2f}
                           </span>
                           <span style="color: #64748B; font-size: 13px;"> (القيمة الأساسية: {base_val:.2f}%)</span>
                       </p>
@@ -5515,17 +5548,20 @@ with tab3:
                           <div style="background: #F8FAFC; padding: 8px; border-radius: 8px; border: 1px solid #E2E8F0;">
                               <div style="font-size: 11px; color: #64748B; font-weight: bold;">منصات المعلومات (SIP)</div>
                               <div style="font-size: 14px; font-weight: 800; color: {CBE_NAVY};">{s_val}% ⬅️ {sim_s}%</div>
+                              <div style="font-size: 11px; font-weight: 700; color: {'#991B1B' if pillar_deltas['منصات المعلومات (SIP)'] < 0 else '#065F46'};">{pillar_deltas['منصات المعلومات (SIP)']:+.1f}%</div>
                           </div>
                           <div style="background: #F8FAFC; padding: 8px; border-radius: 8px; border: 1px solid #E2E8F0;">
                               <div style="font-size: 11px; color: #64748B; font-weight: bold;">الحوكمة المؤسسية (IG)</div>
                               <div style="font-size: 14px; font-weight: 800; color: {CBE_NAVY};">{i_val}% ⬅️ {sim_i}%</div>
+                              <div style="font-size: 11px; font-weight: 700; color: {'#991B1B' if pillar_deltas['الحوكمة المؤسسية (IG)'] < 0 else '#065F46'};">{pillar_deltas['الحوكمة المؤسسية (IG)']:+.1f}%</div>
                           </div>
                           <div style="background: #F8FAFC; padding: 8px; border-radius: 8px; border: 1px solid #E2E8F0;">
                               <div style="font-size: 11px; color: #64748B; font-weight: bold;">تقارير الاستدامة (SR)</div>
                               <div style="font-size: 14px; font-weight: 800; color: {CBE_NAVY};">{r_val}% ⬅️ {sim_r}%</div>
+                              <div style="font-size: 11px; font-weight: 700; color: {'#991B1B' if pillar_deltas['تقارير الاستدامة (SR)'] < 0 else '#065F46'};">{pillar_deltas['تقارير الاستدامة (SR)']:+.1f}%</div>
                           </div>
                       </div>
-                      <div style="background: {CBE_BG}; padding: 14px; border-radius: 8px; border-right: 4px solid {CBE_GOLD};">
+                      <div style="background: {CBE_BG}; padding: 14px; border-radius: 8px; border-right: 4px solid {card_border_color};">
                         <p style="margin-bottom: 8px; color: #1E293B; font-size: 13.5px; line-height: 1.7;"><b>🔬 التحليل القياسي المخصص:</b> {analysis_text}</p>
                         <p style="margin: 0; color: #0F172A; font-size: 13.5px; line-height: 1.7;"><b>🛠️ خطة التحرك الاستراتيجية:</b> {action_plan}</p>
                       </div>
