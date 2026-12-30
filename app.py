@@ -6891,18 +6891,32 @@ NON_BANK_ORG_TYPES = {
 
 with tab7:
     import base64
+    import math
     import zlib
 
     # مرساة علوية ثابتة للعودة التلقائية إلى بداية الاستبيان عند الانتقال بين المراحل
     st.markdown('<div id="survey-top-anchor" style="scroll-margin-top: 16px;"></div>', unsafe_allow_html=True)
 
-    # منع القفز العشوائي للشاشة أثناء اختيار الإجابات في Streamlit Radio
+    # منع القفز العشوائي للشاشة أثناء اختيار الإجابات في Streamlit Radio + دعم الشريط الثابت
     st.markdown("""
     <style>
         div[data-testid="stVerticalBlock"],
         div[data-testid="stRadio"],
         div.element-container {
             overflow-anchor: none !important;
+        }
+        .raseen-sticky-progress {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 0;
+            z-index: 99;
+            background: #FFFFFF;
+            border: 1.5px solid #C59B27;
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 6px 18px rgba(0, 43, 73, 0.10);
+            scroll-margin-top: 16px;
         }
     </style>
     """, unsafe_allow_html=True)
@@ -6912,7 +6926,6 @@ with tab7:
     # ==========================================================================
     def _force_update_readiness_in_db(resp_id: str, readiness_payload: dict) -> tuple[bool, str]:
         """تحديث أعمدة الجاهزية مباشرة في جدول survey_responses عبر أي اتصال متاح في التطبيق."""
-        # 1) عبر عميل supabase إن وجد في النطاق العام
         for client_name in ("supabase", "supabase_client", "sb_client", "db_client"):
             client_obj = globals().get(client_name)
             if client_obj is not None and hasattr(client_obj, "table"):
@@ -6922,7 +6935,6 @@ with tab7:
                 except Exception as e:
                     last_err = str(e)
 
-        # 2) عبر دالة اتصال SQL / psycopg2 / sqlalchemy إن وجدت في النطاق العام أو st.secrets
         db_url = None
         try:
             for key_candidate in ("DATABASE_URL", "DB_URL", "SUPABASE_DB_URL", "POSTGRES_URL"):
@@ -6938,7 +6950,6 @@ with tab7:
         sql_vals = list(readiness_payload.values()) + [resp_id]
         update_query = f"UPDATE survey_responses SET {sql_set} WHERE response_id = %s;"
 
-        # تجربة دوال الاتصال المعرفة في app.py
         for fn_name in ("get_db_connection", "get_connection", "connect_db", "get_pg_conn"):
             fn_obj = globals().get(fn_name)
             if callable(fn_obj):
@@ -6952,7 +6963,6 @@ with tab7:
                 except Exception as e:
                     last_err = str(e)
 
-        # تجربة الاتصال المباشر بـ psycopg2 أو sqlalchemy باستخدام db_url
         if db_url:
             try:
                 import psycopg2
@@ -7262,6 +7272,7 @@ with tab7:
         SURVEY_AXES = {
             "SIP": {
                 "icon": "💻",
+                "short": "SIP",
                 "label": "القسم الثاني (المحور الأول): منصات المعلومات الذكية (SIP)",
                 "nums": list(range(1, 9)),
                 "avg_col": "متوسط محور منصات المعلومات",
@@ -7274,6 +7285,7 @@ with tab7:
             },
             "SR": {
                 "icon": "🌱",
+                "short": "SR",
                 "label": "القسم الثاني (المحور الثاني): تقارير الاستدامة (SR)",
                 "nums": list(range(9, 19)),
                 "avg_col": "متوسط محور تقارير الاستدامة",
@@ -7287,6 +7299,7 @@ with tab7:
             },
             "IG": {
                 "icon": "🏛️",
+                "short": "IG",
                 "label": "القسم الثاني (المحور الثالث): الحوكمة المؤسسية (IG)",
                 "nums": list(range(19, 31)),
                 "avg_col": "متوسط محور الحوكمة المؤسسية",
@@ -7301,6 +7314,7 @@ with tab7:
             },
             "USABILITY": {
                 "icon": "🚀",
+                "short": "الاستخدام",
                 "label": "القسم الثالث: قابلية الاستخدام والثقة والجدوى التطبيقية للمنصة",
                 "nums": list(range(31, 36)),
                 "avg_col": "متوسط قابلية الاستخدام والجدوى",
@@ -7440,6 +7454,13 @@ with tab7:
                 return "المرحلة الختامية: الأوزان النسبية والملاحظات والإرسال النهائي"
             return f"{SURVEY_AXES[k]['icon']} {SURVEY_AXES[k]['label']}"
 
+        def step_short_label(k):
+            if k == "profile":
+                return "البيانات"
+            if k == "final":
+                return "الأوزان والإرسال"
+            return SURVEY_AXES[k]["short"]
+
         answered_count = sum(1 for n in required_stmts if S.get(f"stmt_{n}") is not None)
         total_req_count = len(required_stmts)
         progress_percentage = int(answered_count / total_req_count * 100) if total_req_count else 0
@@ -7472,6 +7493,45 @@ with tab7:
                 and all(S.get(f"stmt_{n}") is not None for n in required_stmts)
             )
 
+        # حساب الوقت المتبقي التقريبي ديناميكياً لتقليل نسبة الانسحاب قبل الإرسال
+        remaining_stmts = max(0, total_req_count - answered_count)
+        remaining_readiness = 0 if is_external_org else sum(1 for rk in READINESS_TEXTS if S.get(rk) is None)
+        remaining_profile = 0 if step_complete("profile") else 1
+        remaining_final = 0 if step_complete("final") else 1
+        est_seconds_left = (remaining_stmts * 12) + (remaining_readiness * 15) + (remaining_profile * 45) + (remaining_final * 45)
+
+        if S.get("submitted_id") is not None:
+            est_time_label = "✅ مكتمل"
+        elif est_seconds_left <= 0:
+            est_time_label = "جاهز للإرسال 🚀"
+        else:
+            est_minutes_left = max(1, math.ceil(est_seconds_left / 60))
+            if est_minutes_left == 1:
+                est_time_label = "أقل من دقيقة متبقية"
+            elif est_minutes_left == 2:
+                est_time_label = "≈ دقيقتان متبقيتان"
+            else:
+                est_time_label = f"≈ {est_minutes_left} دقائق متبقية"
+
+        # بناء شريط المراحل المرئي (Stepper) ليوضح بدقة أين يقف المشارك الآن
+        step_pills_html = []
+        for idx_s, sk in enumerate(steps, start=1):
+            if idx_s < step_num or step_complete(sk):
+                p_bg, p_color, p_border = "#ECFDF5", "#065F46", "#10B981"
+                p_icon = "✓ "
+            elif idx_s == step_num:
+                p_bg, p_color, p_border = CBE_NAVY, "#FFFFFF", CBE_GOLD
+                p_icon = "📍 "
+            else:
+                p_bg, p_color, p_border = "#F1F5F9", "#64748B", "#CBD5E1"
+                p_icon = ""
+            step_pills_html.append(
+                f"<span style='display:inline-flex;align-items:center;background:{p_bg};color:{p_color};"
+                f"border:1.5px solid {p_border};border-radius:16px;padding:3px 10px;font-size:11.5px;"
+                f"font-weight:700;white-space:nowrap;'>{p_icon}{idx_s}. {step_short_label(sk)}</span>"
+            )
+        stepper_row_html = "<div style='display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px 0;'>" + "".join(step_pills_html) + "</div>"
+
         readiness_suffix = " (تقييم خارجي/رقابي/أكاديمي)" if is_external_org else " + 5 مؤشرات جاهزية"
         route_badge = (
             f"مسار شامل (35 عبارة{readiness_suffix})" if (current_spec and is_full_assessment)
@@ -7482,10 +7542,15 @@ with tab7:
             if current_spec else "اختر التخصص الوظيفي لتحديد مسار العبارات"
         )
         st.markdown(f"""
-        <div id="survey-wizard-header" dir="rtl" style="background:#FFF;border:1.5px solid {CBE_GOLD};border-radius:12px;padding:18px;margin-bottom:20px;scroll-margin-top:16px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                <span style="font-weight:800;color:{CBE_NAVY};font-size:15px;">📍 ({step_num}/{max_wizard_steps}) {step_titles(step_key)}</span>
-                <span style="font-weight:800;color:{CBE_GOLD};font-size:13.5px;">{progress_txt}</span>
+        <div id="survey-wizard-header" class="raseen-sticky-progress" dir="rtl">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span style="font-weight:800;color:{CBE_NAVY};font-size:14.5px;">📍 المرحلة ({step_num} من {max_wizard_steps}): {step_titles(step_key)}</span>
+                <span style="background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;border-radius:14px;padding:2px 10px;font-weight:800;font-size:12.5px;">⏱️ {est_time_label}</span>
+            </div>
+            {stepper_row_html}
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                <span style="font-weight:700;color:{CBE_GOLD};font-size:12.5px;">{progress_txt}</span>
+                <span style="font-weight:800;color:{CBE_NAVY};font-size:12.5px;">{progress_percentage}%</span>
             </div>
             <div style="background:#E2E8F0;border-radius:10px;height:10px;overflow:hidden;">
                 <div style="background:linear-gradient(90deg,{CBE_GOLD},{CBE_NAVY});width:{progress_percentage}%;height:100%;transition:width 0.3s ease;"></div>
@@ -7754,7 +7819,6 @@ with tab7:
                         try:
                             save_survey_to_cloud(rec)
 
-                            # تحديث مباشر لحقول الجاهزية وقابلية الاستخدام لضمان حفظها في Supabase
                             db_ok, db_msg = _force_update_readiness_in_db(resp_id, {
                                 "avg_readiness": avg_readiness,
                                 **readiness_en,
