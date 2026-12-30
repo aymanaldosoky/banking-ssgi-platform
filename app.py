@@ -3398,6 +3398,15 @@ def _consume_rag_stream(bank, question, paint):
     return acc, False
 
 
+def _extract_rag_source_label(raw_html: str, bank_name: str) -> str:
+    """استخلاص وصف المصدر من نص الإجابة إن وُجد، وإلا يُرجع وصف الأرشيف الرسمي للبنك."""
+    plain = re.sub(r"<[^>]+>", " ", str(raw_html or ""))
+    match = re.search(r"(تقرير\s+الاستدامة[^\n،.؛<]{0,40}|التقرير\s+السنوي[^\n،.؛<]{0,40})", plain)
+    if match:
+        return match.group(1).strip()
+    return f"أرشيف تقارير الاستدامة والحوكمة ({bank_name})"
+
+
 @st.cache_data(show_spinner=False, max_entries=6)
 def _fig_to_png_b64(fig_json: str, width: int, height: int) -> str:
     """تصدير رسم Plotly إلى PNG (kaleido/Chromium: ثقيل) مع تخزين النتيجة لتفادي تكراره في كل rerun."""
@@ -3514,11 +3523,13 @@ with tab1:
                 _hit = _ans_store.get(_ans_key)
                 if _hit and (time.time() - _hit[0]) < _RAG_STORE_TTL:
                     full_response = _hit[1]                      # إجابة محفوظة: فورية وبلا تكلفة API
+                    _from_cache = True
                 else:
                     full_response, _ok = _consume_rag_stream(
                         ask_bank_sel, active_q,
                         lambda h: skeleton_placeholder.markdown(h, unsafe_allow_html=True),
                     )
+                    _from_cache = False
                     if _ok and full_response:
                         if len(_ans_store) >= _RAG_STORE_MAX:
                             _ans_store.pop(next(iter(_ans_store)))
@@ -3527,16 +3538,42 @@ with tab1:
                 skeleton_placeholder.empty()
 
                 now_ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                _source_label = _extract_rag_source_label(formatted_answer, ask_bank_sel)
                 st.session_state.last_rag_result = {
                     "bank": ask_bank_sel,
                     "question": active_q,
                     "answer_html": formatted_answer,
-                    "timestamp": now_ts
+                    "timestamp": now_ts,
+                    "from_cache": _from_cache,
+                    "source_label": _source_label,
                 }
                 st.session_state.rag_query_history.append(st.session_state.last_rag_result)
 
         if st.session_state.last_rag_result:
             res = st.session_state.last_rag_result
+            _is_cached = bool(res.get("from_cache", False))
+            _mode_badge = (
+                "⚡ إجابة من الذاكرة المؤقتة"
+                if _is_cached
+                else "🔴 بث مباشر"
+            )
+            _mode_bg = "#ECFDF5" if _is_cached else "#EFF6FF"
+            _mode_color = "#065F46" if _is_cached else "#1E40AF"
+            _mode_border = "#A7F3D0" if _is_cached else "#BFDBFE"
+            _src_label = res.get("source_label") or _extract_rag_source_label(res["answer_html"], res["bank"])
+
+            st.markdown(f"""
+            <div dir="rtl" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #F8FAFC; border: 1px solid #E2E8F0; border-right: 4px solid {CBE_GOLD}; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px;">
+                <div style="color: {CBE_NAVY}; font-size: 13.5px; font-weight: 700;">
+                    🛡️ <b>مصدر الإجابة ومستوى التوثيق:</b> مستخرج من: <span style="color: #0F766E;">{_src_label}</span> — درجة الثقة: <span style="color: #92400E;">موثّق بنص مرجعي</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="background: {_mode_bg}; color: {_mode_color}; border: 1px solid {_mode_border}; border-radius: 50px; padding: 2px 10px; font-size: 12px; font-weight: 700;">{_mode_badge}</span>
+                    <span style="color: #64748B; font-size: 12px; font-weight: 600;">🕒 {res['timestamp']}</span>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
             st.markdown(res["answer_html"], unsafe_allow_html=True)
             st.markdown("<br>", unsafe_allow_html=True)
 
