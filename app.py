@@ -3115,6 +3115,67 @@ with tab_home:
 
     st.markdown('</div><div style="height: 22px;"></div>', unsafe_allow_html=True)
 
+    # 1- الرؤية و 2- الرسالة
+    col_vision, col_mission = st.columns(2, gap="medium")
+    with col_vision:
+        st.markdown(f"""
+        <div class="home-kpi-box" style="text-align: right; padding: 18px 22px; border-top: 4px solid {CBE_GOLD};" dir="rtl">
+            <div style="color: {CBE_NAVY}; font-size: 18px; font-weight: 800; margin-bottom: 8px;">👁️ الرؤية</div>
+            <div style="color: #334155; font-size: 15px; line-height: 1.8;">
+                أن تكون منصة <b>«رصين»</b> المرجع الوطني الذكي الرائد في تعزيز الحوكمة المؤسسية والاستدامة المصرفية، وتمكين التحول نحو قطاع مصرفي مصري شفاف، مرن، ومتوافق مع أرقى المعايير الرقابية والدولية.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+    with col_mission:
+        st.markdown(f"""
+        <div class="home-kpi-box" style="text-align: right; padding: 18px 22px; border-top: 4px solid {CBE_NAVY};" dir="rtl">
+            <div style="color: {CBE_NAVY}; font-size: 18px; font-weight: 800; margin-bottom: 8px;">🎯 الرسالة</div>
+            <div style="color: #334155; font-size: 15px; line-height: 1.8;">
+                توظيف تقنيات الذكاء الاصطناعي الموثوق (RAG) والقياس الكمي المركب (SSGI) ومحاكاة السياسات الاستشرافية لتحويل إفصاحات البنوك وتقارير استدامتها إلى رؤى تنفيذية دقيقة وموثقة تدعم متخذي القرار والجهات الرقابية.
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # 3- شريط «أوجه التميز الابتكاري» (3 بطاقات)
+    st.markdown(f"""
+    <h3 style="color: {CBE_NAVY}; font-weight: 800; font-size: 19px; margin: 10px 0 10px 0;">
+        ✨ أوجه التميز الابتكاري
+    </h3>
+    """, unsafe_allow_html=True)
+
+    inn1, inn2, inn3 = st.columns(3, gap="medium")
+    with inn1:
+        st.markdown(f"""
+        <div class="home-kpi-box" style="padding: 15px 14px;" dir="rtl">
+            <div class="home-kpi-lbl" style="color: {CBE_NAVY}; font-size: 15px;">🤖 إجابات RAG موثّقة ومقيّدة بالمصادر لمنع الهلوسة</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with inn2:
+        st.markdown(f"""
+        <div class="home-kpi-box" style="padding: 15px 14px;" dir="rtl">
+            <div class="home-kpi-lbl" style="color: {CBE_NAVY}; font-size: 15px;">📊 مؤشر SSGI مركّب يدمج الذكاء الرقمي بالاستدامة والحوكمة</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with inn3:
+        st.markdown(f"""
+        <div class="home-kpi-box" style="padding: 15px 14px;" dir="rtl">
+            <div class="home-kpi-lbl" style="color: {CBE_NAVY}; font-size: 15px;">📈 محاكي سياسات استشرافي لقياس أثر القرارات قبل تطبيقها</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # 4- شارة «المواءمة الدولية والرقابية»
+    st.markdown(f"""
+    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; background: #FFFFFF; border: 1.5px solid #E2E8F0; border-right: 4px solid {CBE_GOLD}; border-radius: 12px; padding: 12px 16px; margin: 6px 0 18px 0;" dir="rtl">
+        <span style="color: {CBE_NAVY}; font-weight: 800; font-size: 14.5px; margin-left: 6px;">🏛️ المواءمة الدولية والرقابية:</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">المركزي المصري (CBE)</span>
+        <span style="background: {CBE_NAVY}; color: {CBE_GOLD_BRIGHT}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">رؤية مصر 2030</span>
+        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">GRI</span>
+        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">ISSB</span>
+        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">Basel</span>
+        <span style="background: #F1F5F9; color: {CBE_NAVY}; border: 1px solid {CBE_GOLD}; border-radius: 50px; padding: 5px 14px; font-size: 13.5px; font-weight: 700;">EU AI Act</span>
+    </div>
+    """, unsafe_allow_html=True)
+
     kpi1, kpi2, kpi3, kpi4 = st.columns(4, gap="medium")
     with kpi1:
         st.markdown(f"""
