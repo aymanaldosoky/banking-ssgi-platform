@@ -3971,9 +3971,10 @@ with tab2:
                     "التقييم التشخيصي": clean_text(diagnosis)
                 }
 
+                # تحديث سجل البنك إن وُجد مسبقاً مع الحفاظ على أي سجلات أخرى في history_state
                 st.session_state.history_state = [
                     item for item in st.session_state.history_state
-                    if isinstance(item, dict) and "مؤشر SSGI المركب" in item and item.get("البنك") != clean_text(bank_ssgi_sel)
+                    if not (isinstance(item, dict) and "مؤشر SSGI المركب" in item and item.get("البنك") == clean_text(bank_ssgi_sel))
                 ]
                 st.session_state.history_state.append(entry)
 
@@ -3994,6 +3995,19 @@ with tab2:
             d_ig = active_diag["ig_val"]
             d_sr = active_diag["sr_val"]
             score_str_plain = get_colored_score_html(d_final)
+
+            # حساب الترتيب التنافسي للبنك بين البنوك المسجلة
+            curr_records = [r for r in st.session_state.history_state if isinstance(r, dict) and "مؤشر SSGI المركب" in r]
+            rank_badge_html = ""
+            if len(curr_records) > 1:
+                sorted_recs = sorted(curr_records, key=lambda x: x["مؤشر SSGI المركب"], reverse=True)
+                bank_rank = next((i + 1 for i, r in enumerate(sorted_recs) if r.get("البنك") == d_bank), None)
+                if bank_rank is not None:
+                    rank_badge_html = f"""
+                    <span style="background: #EFF6FF; color: {CBE_NAVY}; padding: 4px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 800; border: 1px solid #BFDBFE;">
+                        🏅 المركز: {bank_rank} من {len(sorted_recs)}
+                    </span>
+                    """
 
             def get_sr_comment(val):
                 if val >= 80:
@@ -4080,9 +4094,12 @@ with tab2:
                     <h4 style="color: {CBE_NAVY}; font-weight: 800; margin: 0; font-size: clamp(14px, 3.5vw, 16px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
                         🏛️ ملخص مؤشرات القياس والأداء - <span style="color: {CBE_GOLD};">{d_bank}</span>
                     </h4>
-                    <span style="background: #FFFFFF; color: {CBE_NAVY}; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; border: 1px solid #CBD5E1;">
-                        {badge_status}
-                    </span>
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                        {rank_badge_html}
+                        <span style="background: #FFFFFF; color: {CBE_NAVY}; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; border: 1px solid #CBD5E1;">
+                            {badge_status}
+                        </span>
+                    </div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px;">
@@ -4205,7 +4222,6 @@ with tab2:
             """), unsafe_allow_html=True)
 
             # إعداد الرسوم البيانية أولاً لتضمينها في الواجهة وفي بطاقة التشخيص القياسي المصدّرة
-            curr_records = [r for r in st.session_state.history_state if isinstance(r, dict) and "مؤشر SSGI المركب" in r]
             if len(curr_records) > 1:
                 df_bench = pd.DataFrame(curr_records)
                 bench_vals = [
@@ -4442,15 +4458,53 @@ with tab2:
         """
         st.markdown(flat_html(history_table_html), unsafe_allow_html=True)
 
-        col_dl, col_del = st.columns([1, 1], gap="medium")
-        with col_dl:
+        col_dl_csv, col_dl_docx, col_del = st.columns([1, 1, 1.3], gap="small")
+        with col_dl_csv:
             csv_data = df_history.to_csv(index=False).encode('utf-8-sig')
             st.download_button(
-                label="📥 تحميل قائمة البنوك المشخصة",
+                label="📥 تحميل القائمة (CSV)",
                 data=csv_data,
                 file_name="ترتيب_البنوك_المصرية_SSGI.csv",
                 mime="text/csv",
                 use_container_width=True
+            )
+
+        with col_dl_docx:
+            avg_ssgi = round(df_history["مؤشر SSGI المركب"].mean(), 2)
+            rows_doc = ""
+            for i_r, r_row in df_history.iterrows():
+                rows_doc += f"""
+                <tr>
+                    <td>{i_r + 1}</td>
+                    <td>{clean_text(str(r_row['البنك']))}</td>
+                    <td>{r_row['مؤشر SSGI المركب']}%</td>
+                    <td>{r_row['منصات المعلومات (40%)']}%</td>
+                    <td>{r_row['الحوكمة المؤسسية (30%)']}%</td>
+                    <td>{r_row['تقارير الاستدامة (30%)']}%</td>
+                    <td>{clean_text(str(r_row['التقييم التشخيصي']))}</td>
+                </tr>
+                """
+            list_doc_body = f"""
+            <p><b>إجمالي البنوك المشخصة:</b> {len(df_history)} | <b>المتوسط العام لمؤشر SSGI:</b> {avg_ssgi}%</p>
+            <table border="1" cellspacing="0" cellpadding="6" style="width: 100%; border-collapse: collapse; text-align: center; font-size: 12px;">
+                <tr style="background-color: #002B49; color: #FFFFFF;">
+                    <th>م</th><th>البنك</th><th>SSGI</th><th>SIP</th><th>IG</th><th>SR</th><th>التقييم التشخيصي</th>
+                </tr>
+                {rows_doc}
+            </table>
+            """
+            list_bytes, list_ext, list_mime = build_native_docx(
+                "📋 التقرير التجميعي لترتيب البنوك المصرية وفق مؤشر SSGI",
+                f"تاريخ التصدير: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+                list_doc_body,
+            )
+            st.download_button(
+                label="📄 تحميل القائمة (Word)",
+                data=list_bytes,
+                file_name=f"ترتيب_البنوك_المصرية_SSGI{list_ext}",
+                mime=list_mime,
+                use_container_width=True,
+                key="dl_ssgi_list_docx"
             )
 
         with col_del:
@@ -4459,9 +4513,12 @@ with tab2:
             with col_sel:
                 id_to_delete = st.selectbox("اختر سجلاً لحذفه", recorded_ids, key="del_rec_box", label_visibility="collapsed")
             with col_btn:
-                if st.button("🗑️ حذف السجل", use_container_width=True, type="secondary"):
-                    st.session_state.history_state = [item for item in ssgi_records if item.get("معرف السجل", item.get("البنك", "")) != id_to_delete]
-                    if st.session_state.get("last_ssgi_diag") and st.session_state["last_ssgi_diag"]["bank"] in id_to_delete:
+                if st.button("🗑️ حذف", use_container_width=True, type="secondary"):
+                    st.session_state.history_state = [
+                        item for item in st.session_state.history_state
+                        if not (isinstance(item, dict) and "مؤشر SSGI المركب" in item and item.get("معرف السجل", item.get("البنك", "")) == id_to_delete)
+                    ]
+                    if st.session_state.get("last_ssgi_diag") and st.session_state["last_ssgi_diag"]["bank"] in str(id_to_delete):
                         del st.session_state["last_ssgi_diag"]
                     st.success("✅ تم حذف السجل بنجاح.")
                     st.rerun()
@@ -5122,12 +5179,12 @@ with tab2:
 
         # الاحتساب الهرمي الدقيق والمضمون لكل المحاور والأبعاد والعناصر والمتغيرات (مجموع الأوزان = 100.000% تماماً)
         accordion_html = hierarchy_accordion_css + '<div dir="rtl" style="width: 100%;">'
+        total_weight_check = 0.0
         for axis in SSGI_HIERARCHY_MATRIX:
             if target_axis_id != "all" and axis["axis_id"] != target_axis_id:
                 continue
 
             num_dims = len(axis["dimensions"])
-            # حساب وزن كل متغير أولاً وفق التسلسل الهرمي (وزن المحور ÷ عدد الأبعاد ÷ عدد العناصر الفرعية ÷ عدد متغيرات العنصر)
             computed_dims = []
             for dim in axis["dimensions"]:
                 base_dim_weight = axis["axis_weight"] / num_dims
@@ -5161,6 +5218,7 @@ with tab2:
                     "dim_weight": dim_exact_weight,
                     "sub_elements": computed_subs,
                 })
+                total_weight_check += dim_exact_weight
 
             accordion_html += f"""
             <div class="ssgi-axis-block" style="border-top: 4px solid {axis['accent']};">
@@ -5220,7 +5278,12 @@ with tab2:
 
             accordion_html += "</div>"
 
-        accordion_html += "</div>"
+        accordion_html += f"""
+        <div style="text-align: center; font-size: 12.5px; font-weight: 700; color: {CBE_NAVY}; background: #F1F5F9; border-radius: 8px; padding: 6px 12px; margin-bottom: 10px;">
+            ✅ إجمالي الأوزان المعروضة: <b>{total_weight_check:.2f}%</b>
+        </div>
+        </div>
+        """
         st.markdown(flat_html(accordion_html), unsafe_allow_html=True)
 
         axes_names_bank = ['منصات المعلومات الذكية (SIP - 40%)', 'الحوكمة المؤسسية (IG - 30%)', 'تقارير الاستدامة (SR - 30%)']
