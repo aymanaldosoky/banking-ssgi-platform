@@ -1771,6 +1771,40 @@ div[role="option"] {{
     box-shadow: 0 4px 18px rgba(0, 43, 73, 0.08) !important;
 }}
 
+/* بطاقات مؤشرات الأداء السريعة (KPI) في التبويب الرئيسي */
+.home-kpi-box {{
+    background: #FFFFFF;
+    border: 1.5px solid #E2E8F0;
+    border-top: 4px solid {CBE_GOLD};
+    border-radius: 12px;
+    padding: 18px 14px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0, 43, 73, 0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    margin-bottom: 14px;
+}}
+
+.home-kpi-box:hover {{
+    transform: translateY(-3px);
+    box-shadow: 0 8px 22px rgba(0, 43, 73, 0.14);
+    border-color: {CBE_GOLD};
+}}
+
+.home-kpi-val {{
+    color: {CBE_NAVY};
+    font-size: clamp(26px, 3vw, 34px);
+    font-weight: 900;
+    line-height: 1.25;
+    margin-bottom: 6px;
+}}
+
+.home-kpi-lbl {{
+    color: #475569;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.45;
+}}
+
 .model-pillar-card {{
     background: #FFFFFF;
     border: 1.5px solid #E2E8F0;
@@ -3080,6 +3114,36 @@ with tab_home:
         st.video("raseen_intro.mp4", autoplay=True, muted=True)
 
     st.markdown('</div><div style="height: 22px;"></div>', unsafe_allow_html=True)
+
+    kpi1, kpi2, kpi3, kpi4 = st.columns(4, gap="medium")
+    with kpi1:
+        st.markdown(f"""
+        <div class="home-kpi-box" dir="rtl">
+            <div class="home-kpi-val">36</div>
+            <div class="home-kpi-lbl">بنوك القطاع المصرفي المصري</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with kpi2:
+        st.markdown(f"""
+        <div class="home-kpi-box" dir="rtl">
+            <div class="home-kpi-val">3 / 63</div>
+            <div class="home-kpi-lbl">محاور هرمية و63 متغيراً في SSGI</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with kpi3:
+        st.markdown(f"""
+        <div class="home-kpi-box" dir="rtl">
+            <div class="home-kpi-val">{len(st.session_state.history_state)}</div>
+            <div class="home-kpi-lbl">بنوك مُشخّصة في الجلسة الحالية</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with kpi4:
+        st.markdown(f"""
+        <div class="home-kpi-box" dir="rtl">
+            <div class="home-kpi-val">{len(st.session_state.simulated_results_dict) + len(st.session_state.decision_results_dict)}</div>
+            <div class="home-kpi-lbl">سيناريوهات وتوصيات مُثبّتة</div>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown(f"""
     <h3 style="color: {CBE_NAVY}; font-weight: 800; font-size: 20px; margin: 12px 0 4px 0;">
