@@ -9,6 +9,7 @@ import hashlib
 import time
 import uuid
 import inspect
+from pathlib import Path
 from difflib import SequenceMatcher
 from datetime import datetime
 import pandas as pd
@@ -149,7 +150,7 @@ CBE_GOLD_BRIGHT = "#F5D076"   # ذهبي مشرق (حالة التمرير وا�
 CBE_NAVY_HOVER = "#003B63"    # أزرق عند التمرير
 CBE_BG = "#F8F9FA"            # خلفية ناعمة
 RAG_CACHE_VERSION = "v2.1"    # تغيير الإصدار يبطل أي ردود مبتورة مخزنة سابقاً في الكاش
-UI_CSS_VERSION = "tabs-v27"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
+UI_CSS_VERSION = "tabs-v28"   # إصدار محدث لإبطال الكاش فوراً وضمان اتصال الحروف العربية وحماية أيقونات النظام
 
 APP_FONT = "'Cairo', 'Tajawal', 'Readex Pro', system-ui, 'Segoe UI', 'Tahoma', 'Geeza Pro', 'Noto Sans Arabic', 'Arial', sans-serif"
 
@@ -353,6 +354,7 @@ html body [role="tablist"] [role="tab"] * {{
     font-weight: inherit !important;
     line-height: inherit !important;
     letter-spacing: 0 !important;
+    word-spacing: normal !important;
     text-align: center !important;
     margin: 0 !important;
 }}
@@ -1080,6 +1082,8 @@ TABS_GUARD_JS = """
   function setColor(el, c) {
     el.style.setProperty('color', c, 'important');
     el.style.setProperty('-webkit-text-fill-color', c, 'important');
+    el.style.setProperty('letter-spacing', '0', 'important');
+    el.style.setProperty('word-spacing', 'normal', 'important');
   }
 
   function paint(btn, hot) {
@@ -1420,8 +1424,43 @@ def sync_survey_browser_backup():
     )
 
 
+# ------------------------------------------------------------------------------
+# تحميل خطوط Bahij TheSansArabic المحلية (التعديل 1 من كود الصناعات)
+# ------------------------------------------------------------------------------
+FONT_FILES = {
+    400: "static/fonts/Bahij_TheSansArabic-Plain.woff2",
+    700: "static/fonts/Bahij_TheSansArabic-Bold.woff2",
+}
+FONT_EMBED = False
+
+
+@st.cache_resource
+def _font_b64(path: str) -> str:
+    return base64.b64encode(Path(path).read_bytes()).decode()
+
+
+def build_font_face_css() -> str:
+    css = ""
+    for weight, path in FONT_FILES.items():
+        if not os.path.exists(path):
+            continue
+        src = (
+            f"url(data:font/woff2;base64,{_font_b64(path)}) format('woff2')"
+            if FONT_EMBED
+            else f"url('app/{path}') format('woff2')"
+        )
+        css += (
+            f"@font-face {{ font-family: 'Bahij TheSansArabic'; src: {src}; "
+            f"font-weight: {weight}; font-style: normal; font-display: swap; }}\n"
+        )
+    return css
+
+
+FONT_FACE_CSS = build_font_face_css()
+
 CUSTOM_CSS = f"""
 <style>
+{FONT_FACE_CSS}
 @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Readex+Pro:wght@300;400;500;600;700&family=Tajawal:wght@400;500;700;800;900&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
@@ -1454,17 +1493,6 @@ html, body, [class*="css"] {{
     word-spacing: normal !important;
     font-variant-ligatures: normal !important;
     font-feature-settings: "liga" 1, "calt" 1, "kern" 1 !important;
-}}
-
-@font-face {{
-    font-family: 'Bahij TheSansArabic';
-    src: local('Bahij TheSansArabic'), local('Bahij TheSansArabic Plain'), local('Bahij_TheSansArabic-Plain');
-    font-weight: 400;
-}}
-@font-face {{
-    font-family: 'Bahij TheSansArabic';
-    src: local('Bahij TheSansArabic Bold'), local('Bahij_TheSansArabic-Bold');
-    font-weight: 700;
 }}
 
 header,
@@ -1504,7 +1532,7 @@ iframe[title="streamlit_components_v1.html"] {{
     overflow: hidden !important;
 }}
 
-/* حماية مفاتيح وأيقونات Streamlit من ظهور أسماء الأيقونات كنص أو تراكبها */
+/* استثناء أيقونات النظام وأزرار كلمة المرور */
 [data-testid="stIconMaterial"],
 .google-material-icons,
 .stApp span[data-testid="stIconMaterial"] {{
